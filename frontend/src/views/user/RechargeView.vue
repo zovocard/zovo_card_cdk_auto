@@ -37,6 +37,42 @@
 
     <!-- 2 凭证 -->
     <div v-show="step === 2" class="account-entry card space-y-5">
+      <!-- GPT 获取 Session 4 步图文教程（仿 chong.cccard.uk,无视频） -->
+      <div v-if="isGpt" class="gpt-guide-card">
+        <p class="gpt-guide-heading">{{ t('rp.gptGuideTitle') }}</p>
+        <ol class="gpt-guide">
+          <li class="gpt-guide-step">
+            <span class="gpt-guide-num">1</span>
+            <div class="gpt-guide-body">
+              <p class="gpt-guide-title">{{ t('rp.gptGuideS1Title') }}</p>
+              <p class="gpt-guide-text">{{ t('rp.gptGuideS1Body') }}</p>
+            </div>
+            <a class="gpt-guide-btn" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">{{ t('rp.gptGuideLogin') }} ↗</a>
+          </li>
+          <li class="gpt-guide-step">
+            <span class="gpt-guide-num">2</span>
+            <div class="gpt-guide-body">
+              <p class="gpt-guide-title">{{ t('rp.gptGuideS2Title') }}</p>
+              <p class="gpt-guide-text">{{ t('rp.gptGuideS2Body') }}</p>
+            </div>
+            <a class="gpt-guide-btn" href="https://chatgpt.com/api/auth/session" target="_blank" rel="noopener noreferrer">{{ t('rp.gptGuideOpenSession') }} ↗</a>
+          </li>
+          <li class="gpt-guide-step">
+            <span class="gpt-guide-num">3</span>
+            <div class="gpt-guide-body">
+              <p class="gpt-guide-title">{{ t('rp.gptGuideS3Title') }}</p>
+              <p class="gpt-guide-text">{{ t('rp.gptGuideS3Body') }}</p>
+            </div>
+          </li>
+          <li class="gpt-guide-step">
+            <span class="gpt-guide-num">4</span>
+            <div class="gpt-guide-body">
+              <p class="gpt-guide-title">{{ t('rp.gptGuideS4Title') }}</p>
+              <p class="gpt-guide-text">{{ t('rp.gptGuideS4Body') }}</p>
+            </div>
+          </li>
+        </ol>
+      </div>
       <div class="session-help flex flex-col gap-3 rounded-xl bg-soft p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
         <div><p class="font-medium text-ink"><span aria-hidden="true">✓</span>{{ appearanceCard.productData.cardCaption || planLabel(targetPlan) }}</p></div>
         <a :href="credentialPage.url" target="_blank" rel="noopener noreferrer" class="btn-secondary shrink-0 text-center">{{ credentialPage.label }}</a>
@@ -856,6 +892,8 @@ const isGrok = computed(() => isGrokPlan(targetPlan.value) && !isXPremiumPlan(ta
 const isGemini = computed(() => isGeminiPlan(targetPlan.value))
 // 凭据式产品(Grok/Gemini)共用判据:预检通过且无阻塞即可;GPT/X 必须有预检票。
 const isCredProduct = computed(() => isGrok.value || isGemini.value)
+// GPT(非 grok/gemini/x）：凭 Session 充值,展示「获取 Session」4 步图文教程
+const isGpt = computed(() => !isGrok.value && !isGemini.value && !isXPremiumPlan(targetPlan.value))
 // GPT / X：必须有预检票；Grok/Gemini：预检通过且没有阻塞项即可。
 const canRedeem = computed(() => isCredProduct.value ? !!grokSession.value && !grokBlockingReason.value : !!preflightToken.value)
 
@@ -1524,6 +1562,18 @@ const appearanceWorkPhase = computed(() => step.value === 1 ? 'entry' : step.val
 .rp-timeline b { font-size: 12px; font-weight: 500; color: var(--w-ink); }
 .rp-timeline small { font-size: 10px; color: var(--w-muted); font-family: ui-monospace, monospace; }
 .rp-timeline li > p { margin: 2px 0 0; font-size: 11px; line-height: 1.7; color: var(--w-muted); }
+/* GPT 获取 Session 4 步图文教程卡片 */
+.gpt-guide-card { border: 1px solid var(--w-line); border-radius: 12px; padding: 14px 16px; background: color-mix(in srgb, var(--w-soft, #f6f1e6) 60%, transparent); }
+.gpt-guide-heading { margin: 0 0 12px; font-size: 13px; font-weight: 600; color: var(--w-ink); }
+.gpt-guide { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.gpt-guide-step { display: flex; align-items: flex-start; gap: 12px; }
+.gpt-guide-num { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--w-ink); background: color-mix(in srgb, var(--primary, #b4884b) 20%, transparent); }
+.gpt-guide-body { flex: 1 1 auto; min-width: 0; }
+.gpt-guide-title { margin: 0; font-size: 13px; font-weight: 500; color: var(--w-ink); }
+.gpt-guide-text { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--w-muted); }
+.gpt-guide-btn { flex: none; align-self: center; white-space: nowrap; font-size: 12px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--w-line); color: var(--w-ink); text-decoration: none; transition: background .15s; }
+.gpt-guide-btn:hover { background: color-mix(in srgb, var(--primary, #b4884b) 14%, transparent); }
+@media (max-width: 640px) { .gpt-guide-btn { align-self: flex-start; } }
 .rp-debug { margin-top: 14px; font-size: 10px; color: var(--w-muted); }
 .rp-debug summary { cursor: pointer; user-select: none; }
 .rp-debug pre { margin-top: 8px; max-height: 12rem; overflow: auto; padding: 10px; border: 1px solid var(--w-line); border-radius: 7px; background: var(--w-input); color: var(--w-ink); font-size: 10px; }
