@@ -59,6 +59,10 @@ export default {
     billing: 'Billing',
   },
   batch: {
+    credLinesLabel: 'Credential list (Gemini / Claude / Devin / Hermes / Grok)',
+    credLinesPlaceholder: 'One login per line; credential N pairs with valid code N, e.g.:\nGoogle email----password----TOTP secret\nsk-ant-sid01-…\nauth1_…\nemail----https://mailbox link\nJSON may span several lines',
+    credLinesHint: 'Format: one credential per line; the whole line is used as-is and ---- inside it is never split (Gemini email----password----TOTP, Hermes email----mailbox link and Devin email----password are kept whole). Cookie JSON starts with an opening brace or bracket, may span lines, and ends when brackets balance. Blank lines and lines starting with # are ignored. Excel also works: name the column session or credential, one credential per cell.',
+    credProductsHint: 'Pair Gemini / Claude / Devin / Hermes codes with their own logins (see the credential list format); each code is validated by its product. Gemini / Devin / Hermes have no pre-check and are submitted directly.',
     title: 'Batch Redeem',
     subtitle: 'Verify CDKs → pair Session or email/password → submit and watch progress',
     panelTitle: 'Batch Redeem',

@@ -442,11 +442,8 @@
 
 <script setup lang="ts">
 import { isXPremiumPlan, xPremiumCredential } from '../../lib/x-premium'
-import { grokCredential, isGrokPlan } from '../../lib/grok'
-import { geminiCredential, isGeminiPlan } from '../../lib/gemini'
-import { claudeCredential, isClaudePlan } from '../../lib/claude'
-import { devinCredential, isDevinPlan } from '../../lib/devin'
-import { isNousPlan, nousCredential } from '../../lib/nous'
+import { isGrokPlan } from '../../lib/grok'
+import { cdkTargetPlan, credNeedsPreflight as productNeedsPreflight, credProductForPlan, normalizeCredential } from '../../lib/cred-product'
 import { parseSessionJsonLenient } from '../../lib/batch-session'
 import { forceCloseStripeChallenge } from '../../lib/stripe-challenge'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -880,37 +877,18 @@ watch(
 
 const resultPretty = computed(() => JSON.stringify(resultBody.value, null, 2))
 
-// 预览带 product 时给裸档位补的前缀（GPT 不补）。
-const PREFIXED_PRODUCTS = ['grok', 'gemini', 'x', 'claude', 'devin', 'nous']
-const CRED_NORMALIZERS: Record<string, (raw: string) => string> = {
-  grok: grokCredential, gemini: geminiCredential, claude: claudeCredential, devin: devinCredential, nous: nousCredential,
-}
-const targetPlan = computed(() => {
-  const plan = String(previewInfo.value?.plan || previewInfo.value?.plan_type || '').toLowerCase()
-  // 新版卡台预览带 product：Grok / X 补上产品前缀再判，裸 premium_monthly 两家都有（2026-10-19 Grok 改名）。
-  const product = String(previewInfo.value?.product || '').toLowerCase()
-  // Claude / Devin / Hermes 的裸键（pro、pro_monthly）会被 GPT 判据误认，也必须补前缀。
-  if (plan && PREFIXED_PRODUCTS.includes(product) && !plan.startsWith(product + '_')) return product + '_' + plan
-  return plan
-})
+const targetPlan = computed(() =>
+  // 新版卡台预览带 product：补上产品前缀再判（裸 premium_monthly 两家都有；Claude/Devin/Hermes 裸键会被 GPT 判据误认）。
+  cdkTargetPlan(previewInfo.value?.plan || previewInfo.value?.plan_type, previewInfo.value?.product))
 const isGrok = computed(() => isGrokPlan(targetPlan.value) && !isXPremiumPlan(targetPlan.value))
 // 凭据式产品：卡台不产预检票，兑换时直接带登录态 credential（复用 grokSession/grokBlockingReason 做凭据 holder）。
 // 值同时是 i18n 命名空间（<key>.credential/hint/placeholder/invalid、rp.<key>Label）。
-const credProduct = computed(() => {
-  const p = targetPlan.value
-  if (isXPremiumPlan(p)) return ''
-  if (isGrokPlan(p)) return 'grok'
-  if (isGeminiPlan(p)) return 'gemini'
-  if (isClaudePlan(p)) return 'claude'
-  if (isDevinPlan(p)) return 'devin'
-  if (isNousPlan(p)) return 'nous'
-  return ''
-})
+const credProduct = computed(() => credProductForPlan(targetPlan.value))
 const isCredProduct = computed(() => !!credProduct.value)
 // 卡台 CDK 预检只对 Grok / Claude 做只读查号；Gemini / Devin / Hermes 预检直接回
 // PREFLIGHT_UNSUPPORTED（「无需预检，请直接带登录态兑换」）——调了就卡死在第 2 步。
 // 这三家只做本地形状校验就进确认页，真伪交卡台兑换时判。
-const credNeedsPreflight = computed(() => credProduct.value === 'grok' || credProduct.value === 'claude')
+const credNeedsPreflight = computed(() => productNeedsPreflight(credProduct.value))
 // 预检回来的当前档位补上产品前缀再给 planLabel（裸 pro 会被渲染成 GPT 的 Pro 20x）。
 const currentPlanKey = computed(() => {
   const cur = String(account.value.currentPlan || '')
@@ -1320,7 +1298,7 @@ async function doPreflight() {
   try {
     let credential: any
     if (credMode.value === 'session') {
-      const session = credProduct.value ? CRED_NORMALIZERS[credProduct.value](sessionRaw.value)
+      const session = credProduct.value ? normalizeCredential(credProduct.value, sessionRaw.value)
         : isXPremiumPlan(targetPlan.value) ? xPremiumCredential(sessionRaw.value) : extractSession(sessionRaw.value)
       if (!session) {
         error.value = credProduct.value ? t(credProduct.value + '.invalid')

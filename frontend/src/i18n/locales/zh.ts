@@ -59,6 +59,10 @@ export default {
     billing: '账单查询',
   },
   batch: {
+    credLinesLabel: '凭据列表（Gemini / Claude / Devin / Hermes / Grok）',
+    credLinesPlaceholder: '每行一条登录态，第 N 条配第 N 张有效卡密，例如：\nGoogle 邮箱----密码----TOTP密钥\nsk-ant-sid01-…\nauth1_…\n邮箱----https://接邮件链接\nJSON 可跨多行粘贴',
+    credLinesHint: '格式：每条凭据单独一行，整行原样作为凭据，行内的 ---- 不会被拆开（Gemini 邮箱----密码----TOTP、Hermes 邮箱----接邮件链接、Devin 邮箱----密码都按整行处理）；cookie JSON 以 左花括号 或 左方括号 开头，可跨多行，括号配平即算一条；空行和 # 开头的行忽略。也可用 Excel：表头写 session 或 凭据，每格一条。',
+    credProductsHint: 'Gemini / Claude / Devin / Hermes 卡密请配对各自登录态（见凭据列表格式说明），系统按卡密的产品自动校验；Gemini / Devin / Hermes 无预检，直接提交兑换。',
     title: '批量兑换',
     subtitle: '验证 CDK → Session 或邮箱密码配对 → 按序提交看进度',
     panelTitle: '批量充值',

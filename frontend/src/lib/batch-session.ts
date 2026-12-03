@@ -1,5 +1,6 @@
 import { xPremiumCredential } from './x-premium'
 import { isGrokCredential } from './grok'
+import { credentialEmail, looksLikeDirectCredential, parseCredentialLines } from './cred-product'
 // xlsx 约 430 kB（gzip 145 kB）：只在真正读/写 Excel 时才加载，不拖累首屏与其它页面。
 const loadXLSX = () => import('xlsx')
 
@@ -424,7 +425,7 @@ export function parseSessionsFromSheet(rows: unknown[][]): {
       .toLowerCase(),
   )
   const isHeader =
-    header.some((h) => /邮箱|email|mail|session|会话|token|密码|password|账号|gpt/.test(h)) &&
+    header.some((h) => /邮箱|email|mail|session|会话|token|密码|password|账号|gpt|凭据|登录态|credential|cookie/.test(h)) &&
     rows.length > 1
 
   let emailCol = -1
@@ -452,7 +453,7 @@ export function parseSessionsFromSheet(rows: unknown[][]): {
         h.includes('access_token'),
     )
     sessionCol = header.findIndex(
-      (h) => /^(session|sessions|会话|chatgpt.?session)$/.test(h) || h === 'session',
+      (h) => /^(session|sessions|会话|chatgpt.?session|凭据|登录态|credential|cookie)$/.test(h) || h === 'session',
     )
     if (sessionCol < 0) {
       sessionCol = header.findIndex((h) => h.includes('session') || h.includes('会话'))
@@ -472,6 +473,8 @@ export function parseSessionsFromSheet(rows: unknown[][]): {
       for (let c = 0; c < colCount; c++) {
         const v = normalizeSessionCell(String(row[c] ?? ''))
         if (looksLikeSessionJson(v)) scores[c] += 5
+        // Gemini cookie / Claude sk / Devin auth1_ / Hermes nas-session（只认强特征，不认 邮箱----密码）
+        else if (looksLikeDirectCredential(v)) scores[c] += 5
         else if (looksLikeSessionCredential(v)) scores[c] += 1
       }
     }
@@ -524,12 +527,16 @@ export function parseSessionsFromSheet(rows: unknown[][]): {
 
     if (looksLikeSessionJson(raw)) {
       session = normalizeSessionCell(raw)
+    } else if (looksLikeDirectCredential(raw, strictSessionColumn)) {
+      // 凭据式产品的登录态：单元格整格原样就是凭据（里面的 ---- 不拆）。
+      // 邮箱----密码 形态只在表头明确是 session/凭据列时才认，免得把 GPT 表的邮箱密码列当凭据。
+      session = raw
     } else if (looksLikeSessionCredential(raw)) {
       session = raw.replace(/^Bearer\s+/i, '').replace(/\s+/g, '')
     } else if (!strictSessionColumn) {
       for (let c = 0; c < row.length; c++) {
         const v = normalizeSessionCell(String(row[c] ?? ''))
-        if (looksLikeSessionJson(v)) {
+        if (looksLikeSessionJson(v) || looksLikeDirectCredential(v)) {
           session = v
           break
         }
@@ -540,7 +547,7 @@ export function parseSessionsFromSheet(rows: unknown[][]): {
     // 导入阶段宽松识别；提交时再按 CDK 严格规则校验
     const emailQuick = (() => {
       try {
-        if (!session.startsWith('{')) return ''
+        if (!session.startsWith('{')) return credentialEmail(session)
         const obj = JSON.parse(session)
         return String(obj.user?.email || obj.account?.email || obj.email || '')
       } catch {
@@ -702,4 +709,20 @@ export async function mapPool<T, R>(
   })
   await Promise.all(runners)
   return results
+}
+
+/**
+ * 「凭据列表」文本 → 凭据池（第 N 条配第 N 张有效卡密）。逐条规则见 parseCredentialLines：
+ * 每行整行一条凭据（不拆 ----），JSON 可跨多行。这里不按产品校验——提交时按码的产品再校验。
+ */
+export function credentialPoolFromLines(text: string): ImportedSession[] {
+  return parseCredentialLines(text).map((session, i) => {
+    let email = credentialEmail(session)
+    if (!email && session.startsWith('{')) {
+      const parsed = parseSessionJsonLenient(session)
+      const o = parsed?.obj as Record<string, any> | undefined
+      email = String(o?.user?.email || o?.account?.email || '')
+    }
+    return { email, session, accessToken: '', gptPassword: '', emailPassword: '', source: `line${i + 1}` }
+  })
 }

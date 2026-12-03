@@ -45,6 +45,17 @@
       <div v-if="sessionPool.length > 8">…共 {{ sessionPool.length }} 条</div>
     </div>
     <p class="text-[11px] text-subtle">{{ t('batch.excelHint') }}</p>
+    <!-- 凭据列表：Gemini / Claude / Devin / Hermes / Grok 等登录态逐条粘贴（规则见 lib/cred-product.ts parseCredentialLines） -->
+    <label class="block text-sm font-medium text-ink pt-1">{{ t('batch.credLinesLabel') }}</label>
+    <textarea
+      :value="credText"
+      rows="4"
+      class="input mono text-xs min-h-[84px]"
+      spellcheck="false"
+      :placeholder="t('batch.credLinesPlaceholder')"
+      @input="$emit('update:credText', ($event.target as HTMLTextAreaElement).value)"
+    />
+    <p class="text-[11px] text-subtle">{{ t('batch.credLinesHint') }}</p>
   </div>
 </template>
 
@@ -57,11 +68,13 @@ defineProps<{
   sessionPool: ImportedSession[]
   importMsg: string
   importing: boolean
+  credText?: string
 }>()
 
 const emit = defineEmits<{
   pick: [file: File | null]
   clear: []
+  'update:credText': [value: string]
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
