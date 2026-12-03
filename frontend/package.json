@@ -1,6 +1,6 @@
 {
   "name": "cdk-recharge-system",
-  "version": "1.4.38",
+  "version": "1.4.43-dev",
   "type": "module",
   "scripts": {
     "dev": "vite",

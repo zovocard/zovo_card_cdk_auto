@@ -66,6 +66,10 @@ jobs:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: ${{ steps.ver.outputs.tag }}
           generate_release_notes: true
+          # 带「-」的版本（如 1.4.43-dev）发成预发布且不设 latest：
+          # 自托管「一键更新」只读 releases/latest，开发版不会推给客户。
+          prerelease: ${{ contains(steps.ver.outputs.version, '-') }}
+          make_latest: ${{ contains(steps.ver.outputs.version, '-') && 'false' || 'true' }}
           files: |
             cdk-bundle-linux-amd64.tgz
             cdk-bundle-linux-amd64.tgz.sha256
