@@ -93,3 +93,84 @@ func TestIssueProductKeepsGPTDefault(t *testing.T) {
 		}
 	}
 }
+
+// Devin / Nous 发码：拉各自档位表、发 devin_/nous_ 前缀档位；Nous 地区钉 US，Devin 用操作者选的区。
+func TestDevinNousIssuePrefixesAndRegions(t *testing.T) {
+	c, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.SetMaxOpenConns(1)
+	old := db.DB
+	db.DB = c
+	t.Cleanup(func() { db.DB = old; c.Close() })
+	for _, q := range []string{`CREATE TABLE site_settings(key TEXT PRIMARY KEY,value TEXT,updated_at DATETIME)`, `CREATE TABLE cardplatform_cdk_codes(upstream_id INTEGER,code TEXT UNIQUE NOT NULL,code_prefix TEXT,plan TEXT,fee_amount_minor INTEGER,status TEXT,payment_country TEXT,created_at DATETIME)`} {
+		if _, err = c.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var gotIssue []map[string]any
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/openapi/v1/gpt-direct/plans":
+			switch r.URL.Query().Get("product") {
+			case "devin":
+				w.Write([]byte(`{"code":0,"data":{"version":1,"plans":{"devin_pro_monthly":{"enabled":true,"currency":"USD"}},"registry":[{"key":"pro_monthly"}]}}`))
+			case "nous":
+				w.Write([]byte(`{"code":0,"data":{"version":1,"plans":{"nous_hermes_ultra":{"enabled":true,"currency":"USD"}},"registry":[{"key":"hermes_ultra"}]}}`))
+			default:
+				t.Errorf("unexpected catalogue %s", r.URL.RawQuery)
+			}
+		case "/openapi/v1/gpt-direct/cdks":
+			var b map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
+				t.Error(err)
+			}
+			gotIssue = append(gotIssue, b)
+			n := len(gotIssue)
+			w.Write([]byte(`{"code":0,"data":{"requested":1,"issued":[{"id":` + string(rune('0'+n)) + `,"code":"ZC-FAKE-TEST-CODE-` + string(rune('A'+n)) + `","plan":"x"}]}}`))
+		default:
+			t.Errorf("unexpected endpoint %s", r.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer s.Close()
+	if e := db.SetSetting("card_api_base", s.URL); e != nil {
+		t.Fatal(e)
+	}
+	if e := db.SetSetting("card_api_key", "fixture-key"); e != nil {
+		t.Fatal(e)
+	}
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.POST("/issue", CardPlatformIssueCDKs)
+	for _, body := range []string{
+		`{"plan":"pro_monthly","product":"devin","count":1,"funding_confirmed":true,"payment_country":"JP"}`,
+		`{"plan":"hermes_ultra","product":"nous","count":1,"funding_confirmed":true,"payment_country":"PH"}`,
+		`{"plan":"nous_hermes_ultra","count":1,"funding_confirmed":true}`, // 不传 product：按前缀推断
+	} {
+		req := httptest.NewRequest("POST", "/issue", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != 200 {
+			t.Fatalf("issue failed %d %s", w.Code, w.Body.String())
+		}
+	}
+	want := [][2]string{{"devin_pro_monthly", "JP"}, {"nous_hermes_ultra", "US"}, {"nous_hermes_ultra", "US"}}
+	if len(gotIssue) != len(want) {
+		t.Fatalf("issued %d", len(gotIssue))
+	}
+	for i, w := range want {
+		if gotIssue[i]["plan"] != w[0] || gotIssue[i]["payment_country"] != w[1] {
+			t.Fatalf("issue %d params %v want %v", i, gotIssue[i], w)
+		}
+	}
+	for in, want := range map[[2]string]string{{"devin", "pro_monthly"}: "devin", {"", "devin_max_monthly"}: "devin",
+		{"nous", "hermes_plus"}: "nous", {"", "hermes_super"}: "nous", {"", "ai_pro_yearly"}: "gemini"} {
+		if got := issueProduct(in[0], in[1]); got != want {
+			t.Fatalf("issueProduct(%q,%q)=%s want %s", in[0], in[1], got, want)
+		}
+	}
+}

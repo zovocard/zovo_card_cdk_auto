@@ -32,3 +32,10 @@ func ClaudeBarePlan(plan string) string {
 func ClaudeIssuePlan(plan string) string {
 	return "claude_" + ClaudeBarePlan(plan)
 }
+
+// IsClaudeCredential 识别 Claude 登录态：sessionKey（sk-ant-… 或 sessionKey=sk-ant-…），与卡台
+// claudeProduct.ValidateCredential 同口径。用于「不把 Claude sk 当 GPT session 绑卡密」。
+func IsClaudeCredential(cred string) bool {
+	low := strings.ToLower(strings.TrimSpace(cred))
+	return strings.HasPrefix(low, "sk-ant") || strings.Contains(low, "sessionkey=sk-ant")
+}

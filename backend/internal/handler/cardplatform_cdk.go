@@ -95,10 +95,9 @@ func CardPlatformBalance(c *gin.Context) {
 	c.JSON(http.StatusOK, bal)
 }
 
-// issueProduct 发码产品线：显式传入优先（只认 gpt / x / grok / claude），否则按档位键推断。
+// issueProduct 发码产品线：显式传入优先（gpt / x / grok / claude / gemini / devin / nous），否则按档位键推断。
 func issueProduct(explicit, plan string) string {
-	switch p := strings.ToLower(strings.TrimSpace(explicit)); p {
-	case "gpt", "x", "grok", "claude", "gemini":
+	if p := strings.ToLower(strings.TrimSpace(explicit)); cardplatform.IsDirectProduct(p) {
 		return p
 	}
 	if cardplatform.IsXPremiumPlan(plan) {
@@ -113,6 +112,12 @@ func issueProduct(explicit, plan string) string {
 	if cardplatform.IsGeminiPlan(plan) {
 		return "gemini"
 	}
+	if cardplatform.IsDevinPlan(plan) {
+		return "devin"
+	}
+	if cardplatform.IsNousPlan(plan) {
+		return "nous"
+	}
 	return "gpt"
 }
 
@@ -121,7 +126,7 @@ func issueProduct(explicit, plan string) string {
 func CardPlatformIssueCDKs(c *gin.Context) {
 	var req struct {
 		Plan string `json:"plan"`
-		// Product gpt / x / grok。不传按档位键推断（老前端只传 plan）。
+		// Product gpt / x / grok / claude / gemini / devin / nous。不传按档位键推断（老前端只传 plan）。
 		Product          string `json:"product"`
 		Count            int    `json:"count"`
 		FundingConfirmed bool   `json:"funding_confirmed"`
@@ -157,6 +162,12 @@ func CardPlatformIssueCDKs(c *gin.Context) {
 	}
 	if product == "gemini" {
 		plan = cardplatform.GeminiBarePlan(plan)
+	}
+	if product == "devin" {
+		plan = cardplatform.DevinBarePlan(plan)
+	}
+	if product == "nous" {
+		plan = cardplatform.NousBarePlan(plan)
 	}
 	if cli := cardplatform.NewFromSettings(); cli != nil {
 		if plans, err := cli.GetPlans(c.Request.Context(), product); err == nil && plans != nil && len(plans.Plans) > 0 {
@@ -207,6 +218,11 @@ func CardPlatformIssueCDKs(c *gin.Context) {
 	if product == "claude" {
 		payCountry = "US"
 	}
+	// Nous/Hermes 恒价 USD：卡台对 nous 用的是 GPT 地区表（空=PH），这里显式钉 US，
+	// 与卡台前端的 fixedRegion US 一致，免得码上落成菲律宾。
+	if product == "nous" {
+		payCountry = "US"
+	}
 	if product == "x" {
 		var regionErr error
 		payCountry, regionErr = cardplatform.XPaymentCountry(payCountry)
@@ -234,6 +250,12 @@ func CardPlatformIssueCDKs(c *gin.Context) {
 	}
 	if product == "gemini" {
 		wirePlan = cardplatform.GeminiIssuePlan(plan)
+	}
+	if product == "devin" {
+		wirePlan = cardplatform.DevinIssuePlan(plan)
+	}
+	if product == "nous" {
+		wirePlan = cardplatform.NousIssuePlan(plan)
 	}
 	if len(issuePrefs) > 0 {
 		res, err = cli.IssueCDKs(c.Request.Context(), wirePlan, req.Count, idem, issuePrefs[0])
@@ -1051,7 +1073,8 @@ func PublicCDKPreflight(c *gin.Context) {
 		}
 	}
 	sess := extractCredentialSession(body["credential"])
-	if sess != "" && !cardplatform.IsXPremiumCredential(sess) && !cardplatform.IsGrokCredential(sess) && (code != "" || tok != "") {
+	// 只给 GPT session 绑卡密（账单页查 ChatGPT 发票用）；X/Grok/Claude 等登录态不落本站库。
+	if sess != "" && !cardplatform.IsXPremiumCredential(sess) && !cardplatform.IsGrokCredential(sess) && !cardplatform.IsClaudeCredential(sess) && (code != "" || tok != "") {
 		if err := db.BindCDKSession(code, tok, sess); err != nil {
 			log.Printf("[cdk-preflight] bind session failed code=%s tok=%s: %v", code, shortTok(tok), err)
 		}

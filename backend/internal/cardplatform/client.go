@@ -241,6 +241,9 @@ type PlanRegistryItem struct {
 	// 代理看不到「这张码兑换时要垫 ₱565」，把点数当成一美元不到的东西发。
 	CheckoutCurrency    string `json:"checkout_currency"`
 	CheckoutAmountMinor int64  `json:"checkout_amount_minor"`
+	// Purchasable 卡台注册表的「能不能买」：false = 卡台灰置（即将上线/暂停），非 GPT 产品线
+	// 发码时卡台 requireDirectPlanPurchasableFor 会拒。老版本卡台没有这个字段 → nil → 当作可买。
+	Purchasable *bool `json:"purchasable,omitempty"`
 }
 
 // PaymentRegion 卡台支持的付款地区。发码时可以指定，指定了兑换就按这个区付款。
@@ -250,6 +253,8 @@ type PaymentRegion struct {
 }
 
 type PlansResponse struct {
+	// Product 本次查询的产品线（gpt/x/grok/claude/gemini/devin/nous），只在本站内部用。
+	Product  string              `json:"-"`
 	Version  int64               `json:"version"`
 	Plans    map[string]PlanInfo `json:"plans"`
 	Registry []PlanRegistryItem  `json:"registry,omitempty"`
@@ -264,8 +269,8 @@ type PlansResponse struct {
 // 卡台返回 PaymentConfig：version + plans[key].serviceFeeUsdMinor
 func (c *Client) GetPlans(ctx context.Context, products ...string) (*PlansResponse, error) {
 	product := "gpt"
-	if len(products) > 0 && (products[0] == "x" || products[0] == "grok" || products[0] == "claude" || products[0] == "gemini") {
-		product = products[0]
+	if len(products) > 0 && IsDirectProduct(products[0]) {
+		product = strings.ToLower(strings.TrimSpace(products[0]))
 	}
 	path := "/gpt-direct/plans"
 	if product != "gpt" {
@@ -280,7 +285,7 @@ func (c *Client) GetPlans(ctx context.Context, products ...string) (*PlansRespon
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, err
 	}
-	out := &PlansResponse{Plans: map[string]PlanInfo{}}
+	out := &PlansResponse{Product: product, Plans: map[string]PlanInfo{}}
 	if v, ok := raw["version"]; ok {
 		var ver int64
 		_ = json.Unmarshal(v, &ver)
@@ -313,6 +318,7 @@ func (c *Client) GetPlans(ctx context.Context, products ...string) (*PlansRespon
 		if err2 := json.Unmarshal(data, &std); err2 != nil {
 			return nil, err
 		}
+		std.Product = product
 		return &std, nil
 	}
 	for k, m := range plansMap {
@@ -335,18 +341,38 @@ func (c *Client) GetPlans(ctx context.Context, products ...string) (*PlansRespon
 		p.MaxAmountMinor = jsonInt64(m, "maxAmountMinor", "max_amount_minor")
 		out.Plans[k] = p
 	}
-	if product == "x" {
-		all := out.Plans
-		out.Plans = map[string]PlanInfo{}
-		registry := []PlanRegistryItem{}
-		for _, entry := range out.Registry {
-			if info, ok := all["x_"+entry.Key]; ok && IsXPremiumPlan(entry.Key) {
-				info.Key = entry.Key
-				out.Plans[entry.Key] = info
-				registry = append(registry, entry)
-			}
+	if product == "gpt" {
+		return out, nil
+	}
+	// 非 GPT 产品线：卡台定价表键带 <product>_ 前缀（x_premium_monthly / grok_plus_monthly /
+	// claude_max_20x / gemini_ai_pro_monthly / devin_pro_monthly / nous_hermes_plus），
+	// 注册表是裸键。本站统一用裸键，按「<product>_ + 注册表裸键」取定价。
+	// ★2026-12-03 前只有 x/grok/claude 三条有这段归并★：Gemini 没有 → 定价表里找不到裸键 →
+	// SellablePlans 一个都不剩，后台「无法创建 cdk」。改成按产品通用，新产品线只需加进 directProducts。
+	all := out.Plans
+	out.Plans = map[string]PlanInfo{}
+	registry := []PlanRegistryItem{}
+	for _, entry := range out.Registry {
+		bare := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(entry.Key)), product+"_")
+		info, ok := all[product+"_"+bare]
+		if !ok {
+			continue
 		}
-		out.Registry = registry
+		// X 与 Grok 共用裸 premium_* 等键（2026-10-19 Grok 改名），各自再按本产品的档位判据过一道。
+		if product == "x" && !IsXPremiumPlan(bare) {
+			continue
+		}
+		if product == "grok" && !IsGrokPlan(product+"_"+bare) {
+			continue
+		}
+		info.Key = bare
+		entry.Key = bare
+		out.Plans[bare] = info
+		registry = append(registry, entry)
+	}
+	out.Registry = registry
+	switch product {
+	case "x":
 		regions := []PaymentRegion{}
 		for _, r := range out.PaymentRegions {
 			if country, err := XPaymentCountry(r.Country); err == nil && country == r.Country {
@@ -357,41 +383,12 @@ func (c *Client) GetPlans(ctx context.Context, products ...string) (*PlansRespon
 			regions = []PaymentRegion{{Country: "JP", Currency: "JPY"}}
 		}
 		out.PaymentRegions = regions
-	}
-	if product == "grok" {
-		// 与 X 同构：定价表键是 grok_premium_monthly，注册表键是裸 premium_monthly。本站统一用裸键。
-		// 判 Grok 要带前缀：裸 premium_* 也是 X 的键（2026-10-19 Grok 改名）。
-		all := out.Plans
-		out.Plans = map[string]PlanInfo{}
-		registry := []PlanRegistryItem{}
-		for _, entry := range out.Registry {
-			if info, ok := all["grok_"+entry.Key]; ok && IsGrokPlan("grok_"+entry.Key) {
-				info.Key = entry.Key
-				out.Plans[entry.Key] = info
-				registry = append(registry, entry)
-			}
-		}
-		out.Registry = registry
-		// Grok 美元固定价：卡台兑换时一律按 US/USD 收单，别的地区选了也不生效。
+	case "grok", "claude", "nous":
+		// 美元固定价：卡台兑换时一律按 US/USD 收单（Grok/Claude 卡台强制；Nous 卡台
+		// 下发的是 GPT 地区表，但 Hermes 是恒价 USD、卡台前端也固定 US），别的地区选了也不生效。
 		out.PaymentRegions = []PaymentRegion{{Country: "US", Currency: "USD"}}
 	}
-	if product == "claude" {
-		// 与 Grok 同构：定价表键是 claude_max_20x，注册表键是裸 max_20x。本站统一用裸键。
-		// Claude 三档裸键唯一（pro / max_5x / max_20x），不与 X/Grok/GPT 冲突，但仍按前缀取定价。
-		all := out.Plans
-		out.Plans = map[string]PlanInfo{}
-		registry := []PlanRegistryItem{}
-		for _, entry := range out.Registry {
-			if info, ok := all["claude_"+entry.Key]; ok {
-				info.Key = entry.Key
-				out.Plans[entry.Key] = info
-				registry = append(registry, entry)
-			}
-		}
-		out.Registry = registry
-		// Claude 恒价 USD：卡台兑换时一律按 US/USD 收单（claudeProduct.UsesFlatFundingPrice）。
-		out.PaymentRegions = []PaymentRegion{{Country: "US", Currency: "USD"}}
-	}
+	// gemini（US/JP）、devin（多区、恒 USD 注资）：地区清单以卡台下发为准，本站不另写一份。
 	return out, nil
 }
 

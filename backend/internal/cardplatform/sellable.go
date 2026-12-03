@@ -75,6 +75,13 @@ func (r *PlansResponse) SellablePlans() []SellablePlan {
 			if !ok || !info.Enabled {
 				continue
 			}
+			// 闸三 卡台灰置：注册表 purchasable=false 的档，卡台发码时 requireDirectPlanPurchasableFor
+			// 直接拒（「xxx 暂未开放」）——列出来就是「看得见发不出」。缺字段（老卡台）当作可买。
+			// ★GPT 例外★：卡台 GPT 码购买历来不判灰置（只判管理员对该账户关掉的档），这里也不拦，
+			// 否则会把卡台照样肯发的 GPT 档藏掉。
+			if item.Purchasable != nil && !*item.Purchasable && r.Product != "" && r.Product != "gpt" {
+				continue
+			}
 			out = append(out, SellablePlan{
 				Key: key, Label: nonEmpty(item.Label, nonEmpty(info.Label, key)),
 				Flow: item.Flow, Currency: info.Currency, SortOrder: item.SortOrder,
