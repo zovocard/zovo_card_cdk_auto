@@ -416,6 +416,7 @@ import { batchPhase, mythicPresentation, queryCard } from '../../redeem-presenta
 import { maskRedeemCode } from '../../redeem-presentation/utils/redeemCard'
 import { isGrokCredential } from '../../lib/grok'
 import { cdkTargetPlan, credNeedsPreflight, credProductForPlan, credentialEmail, normalizeCredential, type CredProduct } from '../../lib/cred-product'
+import { preflightSkippable } from '../../lib/gemini-login'
 import {
   AUTO_SUBMIT_CONCURRENCY,
   BATCH_MAX_KEYS,
@@ -1004,7 +1005,7 @@ async function runPreflightRedeem(
       updateItem(item.id, { redemptionToken })
     }
 
-    // Gemini / Devin / Hermes：卡台 CDK 预检回 PREFLIGHT_UNSUPPORTED，直接带登录态兑换。
+    // 凭据式产品的预检只读查号、不产票；老卡台/查号服务忙（PREFLIGHT_UNSUPPORTED / PREFLIGHT_UNAVAILABLE）就跳过，直接带登录态兑换。
     let body: any = {}
     let preflightToken = ''
     if (!credProduct || credNeedsPreflight(credProduct)) {
@@ -1016,12 +1017,13 @@ async function runPreflightRedeem(
           credential,
         }),
       })
-      if (!r.ok || (data && typeof data.code === 'number' && data.code !== 0)) {
+      const skipped = !!credProduct && !r.ok && preflightSkippable(data)
+      if (!skipped && (!r.ok || (data && typeof data.code === 'number' && data.code !== 0))) {
         const msg = String(data?.error || data?.msg || data?.message || '预检失败')
         updateItem(item.id, { status: 'failed', progressMsg: msg, error: msg })
         return 'fail'
       }
-      body = data?.data && typeof data.data === 'object' ? data.data : data || {}
+      if (!skipped) body = data?.data && typeof data.data === 'object' ? data.data : data || {}
       preflightToken = String(body.preflight_token || data?.preflight_token || '')
       // Grok / Claude 码：预检只读查号不产票，兑换直接带登录态；卡台给出的拦截原因（登录态失效/已有订阅）直接判失败。
       const blocking = credProduct ? String(body.blocking_reason || '') : ''

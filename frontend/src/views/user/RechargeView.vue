@@ -81,7 +81,8 @@
         <button type="button" class="recharge-mode-btn" :class="{ 'recharge-mode-btn--active': credMode === 'session' }" :aria-pressed="credMode === 'session'" @click="credMode = 'session'">{{ t('rp.modeSession') }}</button>
         <button type="button" class="recharge-mode-btn" :class="{ 'recharge-mode-btn--active': credMode === 'mailbox' }" :aria-pressed="credMode === 'mailbox'" @click="credMode = 'mailbox'">{{ t('rp.modeMailbox') }}</button>
       </div>
-      <div v-if="credMode === 'session'" class="form-group">
+      <GeminiCredentialForm v-if="credProduct === 'gemini'" v-model="sessionRaw" v-model:mode="geminiMode" :redemption-token="redemptionToken" :device-id="deviceId" />
+      <div v-else-if="credMode === 'session'" class="form-group">
         <label for="recharge-session-json">{{ credProduct ? t('rp.' + credProduct + 'Label') : isXPremiumPlan(targetPlan) ? t('rp.xLabel') : t('rp.sessionLabel') }}</label>
         <textarea
           id="recharge-session-json"
@@ -130,6 +131,7 @@
           <div class="flex justify-between"><span class="text-muted">{{ t('rp.paymentMethod') }}</span><span class="text-ink">{{ paymentMethodText }}</span></div>
         </template>
       </div>
+      <GeminiDetectNote v-if="credProduct === 'gemini'" :detect="geminiDetect" :prices="geminiPrices" :plan="targetPlan" />
       <div v-if="grokBlockingReason" class="alert rp-warn">{{ grokBlockingReason }}</div>
       <div v-if="alreadySatisfied && !grokBlockingReason && !needsSubscriptionRecovery && !recoveryPending" class="alert rp-warn">{{ alreadySatisfiedHint }}</div>
       <div v-if="needsSubscriptionRecovery || recoveryPending" class="alert rp-warn">
@@ -236,7 +238,8 @@
           <button type="button" class="btn-secondary !py-1" :class="{ 'ring-2': credMode === 'session' }" @click="credMode = 'session'">Session</button>
           <button type="button" class="btn-secondary !py-1" :class="{ 'ring-2': credMode === 'mailbox' }" @click="credMode = 'mailbox'">邮箱</button>
         </div>
-        <template v-if="credMode === 'session'">
+        <GeminiCredentialForm v-if="credProduct === 'gemini'" v-model="sessionRaw" v-model:mode="geminiMode" :redemption-token="redemptionToken" :device-id="deviceId" />
+        <template v-else-if="credMode === 'session'">
           <p v-if="credProduct" class="text-sm text-muted">{{ t(credProduct + '.hint') }}</p>
           <p v-else-if="isXPremiumPlan(targetPlan)" class="text-sm text-muted">{{ t('xPremium.hint') }}</p>
           <p v-else class="text-sm text-muted">打开
@@ -316,6 +319,7 @@
           预检未返回账号摘要，仍可尝试兑换（以卡台校验为准）。
         </div>
 
+        <GeminiDetectNote v-if="credProduct === 'gemini'" :detect="geminiDetect" :prices="geminiPrices" :plan="targetPlan" />
         <div v-if="grokBlockingReason" class="alert" style="background: var(--warn-soft, #fef3c7); color: var(--warn, #b45309); border-color: var(--warn, #d97706)">
           {{ grokBlockingReason }}
         </div>
@@ -443,7 +447,10 @@
 <script setup lang="ts">
 import { isXPremiumPlan, xPremiumCredential } from '../../lib/x-premium'
 import { isGrokPlan } from '../../lib/grok'
-import { cdkTargetPlan, credNeedsPreflight as productNeedsPreflight, credProductForPlan, normalizeCredential } from '../../lib/cred-product'
+import { geminiCredentialFor, preflightSkippable, type GeminiDetect, type GeminiMode } from '../../lib/gemini-login'
+import GeminiCredentialForm from '../../components/GeminiCredentialForm.vue'
+import GeminiDetectNote from '../../components/GeminiDetectNote.vue'
+import { cdkTargetPlan, credProductForPlan, normalizeCredential } from '../../lib/cred-product'
 import { parseSessionJsonLenient } from '../../lib/batch-session'
 import { forceCloseStripeChallenge } from '../../lib/stripe-challenge'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -476,6 +483,10 @@ const preflightToken = ref('')
 // Grok 码不产预检票：预检通过后兑换直接带这份登录态（卡台按码上的产品分流）。
 const grokSession = ref('')
 const grokBlockingReason = ref('')
+// Gemini：登录方式（贴 cookie / 账号密码登录换 cookie，凭据都落在 sessionRaw）+ 检查凭证回的账号探测与实价。
+const geminiMode = ref<GeminiMode>('cookie')
+const geminiDetect = ref<GeminiDetect | null>(null)
+const geminiPrices = ref<unknown[]>([])
 const credMode = ref<'session' | 'mailbox'>('session')
 const sessionRaw = ref('')
 const email = ref('')
@@ -885,10 +896,6 @@ const isGrok = computed(() => isGrokPlan(targetPlan.value) && !isXPremiumPlan(ta
 // 值同时是 i18n 命名空间（<key>.credential/hint/placeholder/invalid、rp.<key>Label）。
 const credProduct = computed(() => credProductForPlan(targetPlan.value))
 const isCredProduct = computed(() => !!credProduct.value)
-// 卡台 CDK 预检只对 Grok / Claude 做只读查号；Gemini / Devin / Hermes 预检直接回
-// PREFLIGHT_UNSUPPORTED（「无需预检，请直接带登录态兑换」）——调了就卡死在第 2 步。
-// 这三家只做本地形状校验就进确认页，真伪交卡台兑换时判。
-const credNeedsPreflight = computed(() => productNeedsPreflight(credProduct.value))
 // 预检回来的当前档位补上产品前缀再给 planLabel（裸 pro 会被渲染成 GPT 的 Pro 20x）。
 const currentPlanKey = computed(() => {
   const cur = String(account.value.currentPlan || '')
@@ -966,6 +973,8 @@ function invalidatePreflight() {
   preflightToken.value = ''
   grokSession.value = ''
   grokBlockingReason.value = ''
+  geminiDetect.value = null
+  geminiPrices.value = []
   recoveryPending.value = false
   clearAccount()
 }
@@ -1298,10 +1307,12 @@ async function doPreflight() {
   try {
     let credential: any
     if (credMode.value === 'session') {
-      const session = credProduct.value ? normalizeCredential(credProduct.value, sessionRaw.value)
+      const session = credProduct.value === 'gemini' ? geminiCredentialFor(geminiMode.value, sessionRaw.value)
+        : credProduct.value ? normalizeCredential(credProduct.value, sessionRaw.value)
         : isXPremiumPlan(targetPlan.value) ? xPremiumCredential(sessionRaw.value) : extractSession(sessionRaw.value)
       if (!session) {
-        error.value = credProduct.value ? t(credProduct.value + '.invalid')
+        error.value = credProduct.value === 'gemini' && geminiMode.value === 'login' ? t('gemini.loginFirst')
+          : credProduct.value ? t(credProduct.value + '.invalid')
           : isXPremiumPlan(targetPlan.value) ? t('xPremium.invalid') : '请粘贴完整 Session JSON（必须含 sessionToken），不能只用 Access Token'
         return
       }
@@ -1313,13 +1324,6 @@ async function doPreflight() {
       }
       credential = { mode: 'mailbox', email: email.value.trim(), password: password.value }
     }
-    if (isCredProduct.value && !credNeedsPreflight.value) {
-      // Gemini / Devin / Hermes：卡台没有 CDK 预检，形状校验通过就带着登录态进确认页。
-      grokSession.value = credential.session
-      grokBlockingReason.value = ''
-      step.value = 3
-      return
-    }
     const { r, data } = await api('/api/v1/public/cdk/preflight', {
       method: 'POST',
       body: JSON.stringify({
@@ -1329,6 +1333,14 @@ async function doPreflight() {
       }),
     })
     if (sequence !== preflightSequence) return
+    // 凭据式产品：老卡台没有该产品的 CDK 预检（PREFLIGHT_UNSUPPORTED）或查号服务暂不可用
+    // （PREFLIGHT_UNAVAILABLE）→ 查不了就不查，带着登录态照常进确认页。
+    if (isCredProduct.value && !r.ok && preflightSkippable(data)) {
+      grokSession.value = credential.session
+      grokBlockingReason.value = ''
+      step.value = 3
+      return
+    }
     // 卡台 envelope: { code:0, msg, data:{ email, currentPlan, subscription_*, preflight_token } }
     if (!r.ok || (data && typeof data.code === 'number' && data.code !== 0)) {
       error.value = data?.error || data?.msg || data?.message || '预检失败'
@@ -1339,6 +1351,8 @@ async function doPreflight() {
       // Grok/Claude：预检只查账号，没有 preflight_token。blocking_reason 是卡台的拦截判据（登录态失效 / 已有订阅等）。
       grokSession.value = credential.session
       grokBlockingReason.value = String(body.blocking_reason || '')
+      geminiDetect.value = body.gemini_detect && typeof body.gemini_detect === 'object' ? body.gemini_detect : null
+      geminiPrices.value = Array.isArray(body.gemini_prices) ? body.gemini_prices : []
       applyAccountFromPreflight(data)
       step.value = 3
       return

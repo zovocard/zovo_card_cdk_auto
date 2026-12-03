@@ -2,8 +2,8 @@
 //
 // 这些产品卡台都不产预检票：兑换时直接带登录态 credential（mode=session）。差别只在
 //  ① 凭据长什么样（各自 lib/<product>.ts 的 xxxCredential，与卡台 ValidateCredential 同口径）；
-//  ② 卡台 CDK 预检支不支持：只有 Grok / Claude 有只读查号；Gemini / Devin / Hermes 的 CDK 预检
-//     直接回 PREFLIGHT_UNSUPPORTED（「无需预检，请直接带登录态兑换」），调了就卡死。
+//  ② 卡台 CDK 预检：都是只读查号、不产票；老卡台对 Gemini / Devin / Hermes 回 PREFLIGHT_UNSUPPORTED，
+//     调用方当「跳过预检」处理（见 lib/gemini-login.ts preflightSkippable）。
 import { isXPremiumPlan } from './x-premium'
 import { grokCredential, isGrokCredential, isGrokPlan } from './grok'
 import { geminiCredential, isGeminiPlan } from './gemini'
@@ -39,9 +39,13 @@ export function credProductForPlan(plan: string): CredProduct | '' {
   return ''
 }
 
-/** 卡台 CDK 预检是否支持该产品（只读查号）。不支持的产品跳过预检，兑换时直接带凭据。 */
+/**
+ * 兑换前是否调卡台 CDK 预检（只读查号，不产票）。2026-12-03 起卡台对 Gemini/Devin/Hermes 也支持了；
+ * 老卡台会回 PREFLIGHT_UNSUPPORTED、查号服务忙时回 PREFLIGHT_UNAVAILABLE——调用方按
+ * preflightSkippable 当「查不了，照常兑换」，不拦。
+ */
 export function credNeedsPreflight(product: string): boolean {
-  return product === 'grok' || product === 'claude'
+  return product === 'grok' || product === 'claude' || product === 'gemini' || product === 'devin' || product === 'nous'
 }
 
 const NORMALIZERS: Record<CredProduct, (raw: string) => string> = {

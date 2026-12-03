@@ -90,8 +90,8 @@ describe('码的产品判定', () => {
     expect(credProductForPlan(cdkTargetPlan('plus', 'gpt'))).toBe('')
     expect(credProductForPlan(cdkTargetPlan('pro', ''))).toBe('')
   })
-  it('只有 Grok / Claude 走 CDK 预检', () => {
-    expect(['grok', 'claude', 'gemini', 'devin', 'nous'].filter(credNeedsPreflight)).toEqual(['grok', 'claude'])
+  it('凭据式产品都先调 CDK 预检（老卡台的 PREFLIGHT_UNSUPPORTED 由调用方当跳过）', () => {
+    expect(['grok', 'claude', 'gemini', 'devin', 'nous', ''].filter(credNeedsPreflight)).toEqual(['grok', 'claude', 'gemini', 'devin', 'nous'])
   })
 })
 
