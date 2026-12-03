@@ -428,6 +428,8 @@ const form = reactive({
 const paymentRegions = ref<Array<{ country: string; currency: string }>>([])
 const REGION_NAMES: Record<string, string> = {
   PH: '菲律宾', US: '美国', JP: '日本', CL: '智利', EG: '埃及', IN: '印度', KR: '韩国', NG: '尼日利亚', TR: '土耳其',
+  HK: '香港', MX: '墨西哥', BR: '巴西', IL: '以色列', GB: '英国', DE: '德国', SE: '瑞典', CA: '加拿大',
+  CO: '哥伦比亚', CR: '哥斯达黎加', PA: '巴拿马',
 }
 // 没收录的国家码原样显示——比显示空白好，新地区不必等这份表补齐就能用。
 function regionLabel(code: string): string {
@@ -561,13 +563,13 @@ function sortById(a: any, b: any) { return (Number(a.id) || 0) - (Number(b.id) |
 function sortByFee(a: any, b: any) { return (Number(a.fee_amount_minor) || 0) - (Number(b.fee_amount_minor) || 0) }
 
 const PRODUCT_LABELS: Record<string, string> = { gpt: 'ChatGPT', x: 'X Premium', grok: 'Grok', claude: 'Claude', gemini: 'Gemini', devin: 'Devin', nous: 'Hermes' }
-// 美元固定价产品：卡台兑换一律按 US/USD 收单，发码固定 US（Nous 卡台下发的是 GPT 地区表，同样钉 US）。
-const US_FIXED_PRODUCTS = ['grok', 'claude', 'nous']
+// 美元固定价且只收美国单的产品：发码固定 US（Claude/Nous 卡台下发的是 GPT 地区表，同样钉 US）。
+// Grok 不在此列：卡台开放 US/HK/NG/MX/BR/IL 多区（币种恒 USD），地区从卡台下发的 payment_regions 选。
+const US_FIXED_PRODUCTS = ['claude', 'nous']
 const regionPlaceholder = computed(() => {
   const p = directProduct.value
-  if (p === 'x') return '默认(日本)'
   if (US_FIXED_PRODUCTS.includes(p)) return '美国(USD 固定价)'
-  if (p === 'gemini' || p === 'devin') return '默认(美国)'
+  if (p === 'x' || p === 'grok' || p === 'gemini' || p === 'devin') return '默认(美国)'
   return '默认(菲律宾)'
 })
 
@@ -1367,10 +1369,11 @@ async function loadMeta() {
       // 卡台不再下发某个地区时，把已选中的收回到「默认」——
       // 否则表单会一直带着一个卡台已经不认的国家码，发码时才被拒。
       if (form.payment_country && !paymentRegions.value.some(r => r.country === form.payment_country)) {
-        form.payment_country = directProduct.value === 'x' ? 'JP' : US_FIXED_PRODUCTS.includes(directProduct.value) ? 'US' : ''
+        form.payment_country = directProduct.value === 'x' ? 'US' : US_FIXED_PRODUCTS.includes(directProduct.value) ? 'US' : ''
       }
-      if (directProduct.value === 'x' && !form.payment_country) form.payment_country = 'JP'
-      // Grok / Claude / Hermes 是美元固定价，卡台兑换时一律按 US/USD 收单；这里固定为 US，免得码上印着别的地区。
+      // X 默认 US（卡台 2026-10-24 XPASS 改版起默认 US/USD）。
+      if (directProduct.value === 'x' && !form.payment_country) form.payment_country = 'US'
+      // Claude / Hermes 卡台只收 US/USD；这里固定为 US，免得码上印着别的地区。
       if (US_FIXED_PRODUCTS.includes(directProduct.value)) form.payment_country = 'US'
       pricingVersion.value = d.version ?? null
       priceSource.value = 'live'

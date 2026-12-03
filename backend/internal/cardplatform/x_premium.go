@@ -18,6 +18,17 @@ func XPaymentCountry(country string) (string, error) {
 	return "", errors.New("X supports US, JP, PH, NG, TR and EG only")
 }
 
+// GrokPaymentCountry Grok 发码地区：卡台 grokDirectRegionCountries 内照传，空/不认识 → US。
+// 卡台加区时这里跟着加（卡台 plans?product=grok 的 payment_regions 是展示源，这里只做兜底归一）。
+func GrokPaymentCountry(country string) string {
+	country = strings.ToUpper(strings.TrimSpace(country))
+	switch country {
+	case "US", "HK", "NG", "MX", "BR", "IL":
+		return country
+	}
+	return "US"
+}
+
 // 2026-10-24 X 会员并入 XPASS:四档 plus/premium/super/ultra(替换旧 basic/premium/premium_plus)。
 func IsXPremiumPlan(plan string) bool {
 	plan = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(plan)), "x_")

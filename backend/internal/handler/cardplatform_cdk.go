@@ -212,8 +212,10 @@ func CardPlatformIssueCDKs(c *gin.Context) {
 	var issuePrefs []cardplatform.IssueCardPref
 	pref, hasSitePref := issuePrefFromSite()
 	payCountry := strings.ToUpper(strings.TrimSpace(req.PaymentCountry))
+	// Grok 卡台开放多区（US/HK/NG/MX/BR/IL，币种恒 USD）：在区集合内照传，空或不认识的落 US
+	// （与卡台 applyFlatUSDPaymentRegion 同口径）。原来一律钉 US，其余五区的 Grok 码发不出来。
 	if product == "grok" {
-		payCountry = "US"
+		payCountry = cardplatform.GrokPaymentCountry(payCountry)
 	}
 	if product == "claude" {
 		payCountry = "US"
