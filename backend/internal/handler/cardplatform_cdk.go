@@ -1455,8 +1455,14 @@ func extractCredentialSession(cred any) string {
 					return ""
 				}
 			}
+			return s
 		}
-		return s
+		// 非 JSON 只认 GPT 的裸五段 JWE。其它产品的登录态（Gemini cookie 串、Devin auth1_、
+		// Hermes nas-session / 邮箱----链接、账号密码…）都不是 GPT session，不落本站库。
+		if strings.HasPrefix(s, "eyJ") && len(strings.Split(s, ".")) == 5 {
+			return s
+		}
+		return ""
 	}
 	// 不再单独接受 accessToken 字段
 	return ""

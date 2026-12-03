@@ -969,6 +969,15 @@ func (c *Client) RecoverSubscription(ctx context.Context, body any, device strin
 	return recoveryClient.doPublicCDK(ctx, http.MethodPost, "/recover-subscription", body, device)
 }
 
+// GeminiLogin POST {public}/gemini-login：Gemini 码的账号密码登录，卡台以码主身份在服务端登录 Google
+// 换 cookie（可能 1-2 分钟），所以超时放宽到 180s。账密只透传，本站不记录。
+func (c *Client) GeminiLogin(ctx context.Context, body any, device string) (int, json.RawMessage, error) {
+	copyClient := *c.client
+	copyClient.Timeout = 180 * time.Second
+	loginClient := &Client{cfg: c.cfg, client: &copyClient}
+	return loginClient.doPublicCDK(ctx, http.MethodPost, "/gemini-login", body, device)
+}
+
 func (c *Client) Redeem(ctx context.Context, body any, device string) (int, json.RawMessage, error) {
 	return c.doPublicCDK(ctx, http.MethodPost, "/redeem", body, device)
 }

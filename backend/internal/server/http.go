@@ -144,6 +144,8 @@ func setupRoutes(r *gin.Engine) {
 			pubCDK.GET("/plans", handler.PublicCDKPlans)
 			pubCDK.POST("/preview", handler.PublicCDKPreview)
 			pubCDK.POST("/preflight", handler.PublicCDKPreflight)
+			// Gemini 账号密码登录换 cookie（可能 1-2 分钟；本站按客户 IP 限流）
+			pubCDK.POST("/gemini-login", handler.PublicCDKGeminiLogin)
 			pubCDK.POST("/recover-subscription", handler.PublicCDKGraceRecovery)
 			pubCDK.POST("/redeem", handler.PublicCDKRedeem)
 			pubCDK.GET("/result", handler.PublicCDKResult)
