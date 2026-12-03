@@ -77,22 +77,22 @@
         <div><p class="font-medium text-ink"><span aria-hidden="true">✓</span>{{ appearanceCard.productData.cardCaption || planLabel(targetPlan) }}</p></div>
         <a :href="credentialPage.url" target="_blank" rel="noopener noreferrer" class="btn-secondary shrink-0 text-center">{{ credentialPage.label }}</a>
       </div>
-      <div v-if="!isXPremiumPlan(targetPlan) && !isGrok && !isGemini" class="recharge-mode-switch flex">
+      <div v-if="!isXPremiumPlan(targetPlan) && !isCredProduct" class="recharge-mode-switch flex">
         <button type="button" class="recharge-mode-btn" :class="{ 'recharge-mode-btn--active': credMode === 'session' }" :aria-pressed="credMode === 'session'" @click="credMode = 'session'">{{ t('rp.modeSession') }}</button>
         <button type="button" class="recharge-mode-btn" :class="{ 'recharge-mode-btn--active': credMode === 'mailbox' }" :aria-pressed="credMode === 'mailbox'" @click="credMode = 'mailbox'">{{ t('rp.modeMailbox') }}</button>
       </div>
       <div v-if="credMode === 'session'" class="form-group">
-        <label for="recharge-session-json">{{ isGrok ? t('rp.grokLabel') : isGemini ? t('rp.geminiLabel') : isXPremiumPlan(targetPlan) ? t('rp.xLabel') : t('rp.sessionLabel') }}</label>
+        <label for="recharge-session-json">{{ credProduct ? t('rp.' + credProduct + 'Label') : isXPremiumPlan(targetPlan) ? t('rp.xLabel') : t('rp.sessionLabel') }}</label>
         <textarea
           id="recharge-session-json"
           v-model="sessionRaw"
           rows="4"
           class="work-input input h-32 font-mono"
-          :placeholder="isGrok ? t('grok.placeholder') : isGemini ? t('gemini.placeholder') : isXPremiumPlan(targetPlan) ? t('xPremium.placeholder') : 'Session JSON (sessionToken)'"
+          :placeholder="credProduct ? t(credProduct + '.placeholder') : isXPremiumPlan(targetPlan) ? t('xPremium.placeholder') : 'Session JSON (sessionToken)'"
           @keydown.meta.enter.prevent="doPreflight"
           @keydown.ctrl.enter.prevent="doPreflight"
         ></textarea>
-        <p class="session-input-hint text-xs text-subtle">{{ isGrok ? t('grok.hint') : isGemini ? t('gemini.hint') : isXPremiumPlan(targetPlan) ? t('xPremium.hint') : t('rp.sessionHint') }}</p>
+        <p class="session-input-hint text-xs text-subtle">{{ credProduct ? t(credProduct + '.hint') : isXPremiumPlan(targetPlan) ? t('xPremium.hint') : t('rp.sessionHint') }}</p>
       </div>
       <div v-else class="form-group">
         <label for="recharge-mailbox-email">{{ t('rp.emailLabel') }}</label>
@@ -119,7 +119,7 @@
         <div class="flex justify-between"><span class="text-muted">{{ t('m19.reviewPlan') }}</span><span class="font-bold text-ink">{{ planLabel(targetPlan) }}</span></div>
         <div class="flex justify-between"><span class="text-muted">{{ t('m19.reviewAccount') }}</span><span class="font-mono text-ink">{{ account.email || '—' }}</span></div>
         <template v-if="account.checked">
-          <div class="flex justify-between"><span class="text-muted">{{ t('rp.currentPlan') }}</span><span class="text-ink">{{ planLabel(isGrok && account.currentPlan ? 'grok_' + String(account.currentPlan).replace(/^grok_/i, '') : account.currentPlan) }}</span></div>
+          <div class="flex justify-between"><span class="text-muted">{{ t('rp.currentPlan') }}</span><span class="text-ink">{{ planLabel(currentPlanKey) }}</span></div>
           <div v-if="isGrok && account.xSubscriptionType" class="flex justify-between"><span class="text-muted">{{ t('rp.xTier') }}</span><span class="text-ink">{{ account.xSubscriptionType }}</span></div>
           <div class="flex justify-between"><span class="text-muted">{{ t('rp.subscription') }}</span><span class="text-ink">{{ subscriptionStatusText }}</span></div>
           <div class="flex justify-between"><span class="text-muted">{{ t('rp.expiry') }}</span><span class="text-ink">{{ account.subscriptionActiveUntil ? fmtTime(account.subscriptionActiveUntil) : t('rp.upstreamMissing') }}</span></div>
@@ -231,20 +231,19 @@
 
       <!-- 2 preflight -->
       <div v-show="step === 2" class="card space-y-4">
-        <h2 class="text-xl font-bold text-ink">{{ isGrok ? t('grok.credential') : isGemini ? t('gemini.credential') : isXPremiumPlan(targetPlan) ? t('xPremium.credential') : 'ChatGPT 凭证' }}</h2>
-        <div v-if="!isXPremiumPlan(targetPlan) && !isGrok && !isGemini" class="flex gap-2">
+        <h2 class="text-xl font-bold text-ink">{{ credProduct ? t(credProduct + '.credential') : isXPremiumPlan(targetPlan) ? t('xPremium.credential') : 'ChatGPT 凭证' }}</h2>
+        <div v-if="!isXPremiumPlan(targetPlan) && !isCredProduct" class="flex gap-2">
           <button type="button" class="btn-secondary !py-1" :class="{ 'ring-2': credMode === 'session' }" @click="credMode = 'session'">Session</button>
           <button type="button" class="btn-secondary !py-1" :class="{ 'ring-2': credMode === 'mailbox' }" @click="credMode = 'mailbox'">邮箱</button>
         </div>
         <template v-if="credMode === 'session'">
-          <p v-if="isGrok" class="text-sm text-muted">{{ t('grok.hint') }}</p>
-          <p v-else-if="isGemini" class="text-sm text-muted">{{ t('gemini.hint') }}</p>
+          <p v-if="credProduct" class="text-sm text-muted">{{ t(credProduct + '.hint') }}</p>
           <p v-else-if="isXPremiumPlan(targetPlan)" class="text-sm text-muted">{{ t('xPremium.hint') }}</p>
           <p v-else class="text-sm text-muted">打开
             <a class="app-link" href="https://chatgpt.com/api/auth/session" target="_blank" rel="noopener">chatgpt.com/api/auth/session</a>
             复制<strong>完整 JSON</strong>（必须含 <code>sessionToken</code>）。已禁用纯 Access Token。
           </p>
-          <textarea v-model="sessionRaw" class="input h-36 font-mono text-xs" :placeholder="isGrok ? t('grok.placeholder') : isGemini ? t('gemini.placeholder') : isXPremiumPlan(targetPlan) ? t('xPremium.placeholder') : 'Session JSON (sessionToken)'" />
+          <textarea v-model="sessionRaw" class="input h-36 font-mono text-xs" :placeholder="credProduct ? t(credProduct + '.placeholder') : isXPremiumPlan(targetPlan) ? t('xPremium.placeholder') : 'Session JSON (sessionToken)'" />
         </template>
         <template v-else>
           <input v-model="email" class="input" placeholder="email@outlook.com" />
@@ -275,7 +274,7 @@
             </div>
             <div>
               <dt>当前套餐</dt>
-              <dd>{{ planLabel(isGrok && account.currentPlan ? 'grok_' + String(account.currentPlan).replace(/^grok_/i, '') : account.currentPlan) }}</dd>
+              <dd>{{ planLabel(currentPlanKey) }}</dd>
             </div>
             <div v-if="isGrok && account.xSubscriptionType">
               <dt>X 订阅等级</dt>
@@ -445,6 +444,9 @@
 import { isXPremiumPlan, xPremiumCredential } from '../../lib/x-premium'
 import { grokCredential, isGrokPlan } from '../../lib/grok'
 import { geminiCredential, isGeminiPlan } from '../../lib/gemini'
+import { claudeCredential, isClaudePlan } from '../../lib/claude'
+import { devinCredential, isDevinPlan } from '../../lib/devin'
+import { isNousPlan, nousCredential } from '../../lib/nous'
 import { parseSessionJsonLenient } from '../../lib/batch-session'
 import { forceCloseStripeChallenge } from '../../lib/stripe-challenge'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -878,22 +880,46 @@ watch(
 
 const resultPretty = computed(() => JSON.stringify(resultBody.value, null, 2))
 
+// 预览带 product 时给裸档位补的前缀（GPT 不补）。
+const PREFIXED_PRODUCTS = ['grok', 'gemini', 'x', 'claude', 'devin', 'nous']
+const CRED_NORMALIZERS: Record<string, (raw: string) => string> = {
+  grok: grokCredential, gemini: geminiCredential, claude: claudeCredential, devin: devinCredential, nous: nousCredential,
+}
 const targetPlan = computed(() => {
   const plan = String(previewInfo.value?.plan || previewInfo.value?.plan_type || '').toLowerCase()
   // 新版卡台预览带 product：Grok / X 补上产品前缀再判，裸 premium_monthly 两家都有（2026-10-19 Grok 改名）。
   const product = String(previewInfo.value?.product || '').toLowerCase()
-  if (plan && product === 'grok' && !plan.startsWith('grok_')) return 'grok_' + plan
-  if (plan && product === 'gemini' && !plan.startsWith('gemini_')) return 'gemini_' + plan
-  if (plan && product === 'x' && !plan.startsWith('x_')) return 'x_' + plan
+  // Claude / Devin / Hermes 的裸键（pro、pro_monthly）会被 GPT 判据误认，也必须补前缀。
+  if (plan && PREFIXED_PRODUCTS.includes(product) && !plan.startsWith(product + '_')) return product + '_' + plan
   return plan
 })
 const isGrok = computed(() => isGrokPlan(targetPlan.value) && !isXPremiumPlan(targetPlan.value))
-// Gemini 与 Grok 同构:凭据式(Google rt)、无 preflight 票、复用 grokSession/grokBlockingReason 做凭据 holder。
-const isGemini = computed(() => isGeminiPlan(targetPlan.value))
-// 凭据式产品(Grok/Gemini)共用判据:预检通过且无阻塞即可;GPT/X 必须有预检票。
-const isCredProduct = computed(() => isGrok.value || isGemini.value)
-// GPT(非 grok/gemini/x）：凭 Session 充值,展示「获取 Session」4 步图文教程
-const isGpt = computed(() => !isGrok.value && !isGemini.value && !isXPremiumPlan(targetPlan.value))
+// 凭据式产品：卡台不产预检票，兑换时直接带登录态 credential（复用 grokSession/grokBlockingReason 做凭据 holder）。
+// 值同时是 i18n 命名空间（<key>.credential/hint/placeholder/invalid、rp.<key>Label）。
+const credProduct = computed(() => {
+  const p = targetPlan.value
+  if (isXPremiumPlan(p)) return ''
+  if (isGrokPlan(p)) return 'grok'
+  if (isGeminiPlan(p)) return 'gemini'
+  if (isClaudePlan(p)) return 'claude'
+  if (isDevinPlan(p)) return 'devin'
+  if (isNousPlan(p)) return 'nous'
+  return ''
+})
+const isCredProduct = computed(() => !!credProduct.value)
+// 卡台 CDK 预检只对 Grok / Claude 做只读查号；Gemini / Devin / Hermes 预检直接回
+// PREFLIGHT_UNSUPPORTED（「无需预检，请直接带登录态兑换」）——调了就卡死在第 2 步。
+// 这三家只做本地形状校验就进确认页，真伪交卡台兑换时判。
+const credNeedsPreflight = computed(() => credProduct.value === 'grok' || credProduct.value === 'claude')
+// 预检回来的当前档位补上产品前缀再给 planLabel（裸 pro 会被渲染成 GPT 的 Pro 20x）。
+const currentPlanKey = computed(() => {
+  const cur = String(account.value.currentPlan || '')
+  const p = credProduct.value
+  if (!cur || !p || cur.toLowerCase().startsWith(p + '_')) return cur
+  return p + '_' + cur
+})
+// GPT(非凭据式产品、非 X)：凭 Session 充值,展示「获取 Session」4 步图文教程
+const isGpt = computed(() => !isCredProduct.value && !isXPremiumPlan(targetPlan.value))
 // GPT / X：必须有预检票；Grok/Gemini：预检通过且没有阻塞项即可。
 const canRedeem = computed(() => isCredProduct.value ? !!grokSession.value && !grokBlockingReason.value : !!preflightToken.value)
 
@@ -1273,7 +1299,7 @@ async function doPreview() {
     // 兼容多种返回结构
     redemptionToken.value = data.redemption_token || data.data?.redemption_token || data.token || ''
     previewInfo.value = data.data || data
-    if (isXPremiumPlan(targetPlan.value) || isGrokPlan(targetPlan.value) || isGeminiPlan(targetPlan.value)) credMode.value = 'session'
+    if (isXPremiumPlan(targetPlan.value) || isCredProduct.value) credMode.value = 'session'
     if (!redemptionToken.value) {
       // 有的实现把 token 放在顶层其它字段
       error.value = '未返回 redemption_token，请检查卡台 Base 配置'
@@ -1294,12 +1320,10 @@ async function doPreflight() {
   try {
     let credential: any
     if (credMode.value === 'session') {
-      const session = isGrok.value ? grokCredential(sessionRaw.value)
-        : isGemini.value ? geminiCredential(sessionRaw.value)
+      const session = credProduct.value ? CRED_NORMALIZERS[credProduct.value](sessionRaw.value)
         : isXPremiumPlan(targetPlan.value) ? xPremiumCredential(sessionRaw.value) : extractSession(sessionRaw.value)
       if (!session) {
-        error.value = isGrok.value ? t('grok.invalid')
-          : isGemini.value ? t('gemini.invalid')
+        error.value = credProduct.value ? t(credProduct.value + '.invalid')
           : isXPremiumPlan(targetPlan.value) ? t('xPremium.invalid') : '请粘贴完整 Session JSON（必须含 sessionToken），不能只用 Access Token'
         return
       }
@@ -1310,6 +1334,13 @@ async function doPreflight() {
         return
       }
       credential = { mode: 'mailbox', email: email.value.trim(), password: password.value }
+    }
+    if (isCredProduct.value && !credNeedsPreflight.value) {
+      // Gemini / Devin / Hermes：卡台没有 CDK 预检，形状校验通过就带着登录态进确认页。
+      grokSession.value = credential.session
+      grokBlockingReason.value = ''
+      step.value = 3
+      return
     }
     const { r, data } = await api('/api/v1/public/cdk/preflight', {
       method: 'POST',
@@ -1327,7 +1358,7 @@ async function doPreflight() {
     }
     const body = data?.data && typeof data.data === 'object' ? data.data : data || {}
     if (isCredProduct.value) {
-      // Grok/Gemini：预检只查账号，没有 preflight_token。blocking_reason 是卡台的拦截判据（登录态失效 / 已有订阅等）。
+      // Grok/Claude：预检只查账号，没有 preflight_token。blocking_reason 是卡台的拦截判据（登录态失效 / 已有订阅等）。
       grokSession.value = credential.session
       grokBlockingReason.value = String(body.blocking_reason || '')
       applyAccountFromPreflight(data)
@@ -1481,11 +1512,13 @@ function resetAll() {
 
 // ── 东方意象展示外壳的状态映射（只读本页现有状态，不改业务流程） ──
 const presentationCopy = computed(() => publicContent.value!.copy)
-const credentialPage = computed(() => isGrok.value
-  ? { url: 'https://grok.com/', label: t('rp.openGrok') }
-  : isGemini.value
-    ? { url: 'https://one.google.com/', label: t('rp.openGemini') }
-    : isXPremiumPlan(targetPlan.value)
+const CRED_PAGES: Record<string, string> = {
+  grok: 'https://grok.com/', gemini: 'https://one.google.com/', claude: 'https://claude.ai/',
+  devin: 'https://app.devin.ai/', nous: 'https://portal.nousresearch.com/',
+}
+const credentialPage = computed(() => credProduct.value
+  ? { url: CRED_PAGES[credProduct.value], label: t('rp.open' + credProduct.value.charAt(0).toUpperCase() + credProduct.value.slice(1)) }
+  : isXPremiumPlan(targetPlan.value)
       ? { url: 'https://x.com/', label: t('rp.openX') }
       : { url: 'https://chatgpt.com/api/auth/session', label: t('rp.openSession') })
 const appearanceVerifyStart = ref<number | null>(null)

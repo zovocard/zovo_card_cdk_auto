@@ -1,6 +1,9 @@
 import { isXPremiumPlan } from './x-premium'
 import { grokBarePlan, grokPlanLabel, isGrokPlan } from './grok'
 import { geminiBarePlan, geminiPlanLabel, isGeminiPlan } from './gemini'
+import { claudeBarePlan, claudePlanLabel, isClaudePlan } from './claude'
+import { devinBarePlan, devinPlanLabel, isDevinPlan } from './devin'
+import { isNousPlan, nousBarePlan, nousPlanLabel } from './nous'
 // 档位判定：可读名 + 「账号是否已满足该档」（兑换前的重复购买闸）。
 //
 // ★为什么抽成独立模块★
@@ -35,6 +38,10 @@ export function planLabel(value: string): string {
   if (isXPremiumPlan(n)) return 'X ' + n.replace(/^x_/, '').replace('premium', 'Premium').replace('plus', 'Plus').replace('super', 'Super').replace('ultra', 'Ultra').replace('_monthly', ' / month').replace('_yearly', ' / year')
   if (isGrokPlan(n)) return grokPlanLabel(n)
   if (isGeminiPlan(n)) return geminiPlanLabel(n)
+  // Claude / Devin / Hermes 只认带产品前缀的键（兑换页按预览 product 补前缀），裸 pro / pro_monthly 归 GPT 判据。
+  if (isClaudePlan(n)) return claudePlanLabel(n)
+  if (isDevinPlan(n)) return devinPlanLabel(n)
+  if (isNousPlan(n)) return nousPlanLabel(n)
   if (n === 'pro_5x_renew') return 'Pro 5x 续费'
   if (n === 'pro_20x_renew' || n.includes('renew')) return 'Pro 20x 续费'
   if (n.includes('promax') || n === 'pro_50x') return 'Pro 50x'
@@ -61,6 +68,15 @@ export function planSatisfied(currentPlan: string, requestedPlan: string, planFl
   if (isGrokPlan(req)) return !!current && grokBarePlan(current) === grokBarePlan(req)
   // Gemini 三档并列(Plus/Pro/Ultra),不存在「更高档已满足」,只认完全相同。
   if (isGeminiPlan(req)) return !!current && geminiBarePlan(current) === geminiBarePlan(req)
+  // Claude 是一条升级链(Free < Pro < Max 5x < Max 20x)：已有更高档就是买重了。认不出当前档时不拦（交卡台 blocking_reason 判）。
+  if (isClaudePlan(req)) {
+    const rank: Record<string, number> = { free: 0, pro: 1, max_5x: 2, max_20x: 3 }
+    const c = rank[claudeBarePlan(current)], r = rank[claudeBarePlan(req)]
+    return c !== undefined && r !== undefined && c >= r
+  }
+  // Devin / Hermes 各档并列，只认完全相同（与卡台 PlanSatisfied 同口径）。
+  if (isDevinPlan(req)) return !!current && devinBarePlan(current) === devinBarePlan(req)
+  if (isNousPlan(req)) return !!current && nousBarePlan(current) === nousBarePlan(req)
   if (current.startsWith('x_')) return false
   if (isCardAttachPlan(req, planFlow)) return false
   const currentRank =

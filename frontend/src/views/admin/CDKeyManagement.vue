@@ -54,6 +54,8 @@
             <el-radio-button value="grok">Grok</el-radio-button>
             <el-radio-button value="claude">Claude</el-radio-button>
             <el-radio-button value="gemini">Gemini</el-radio-button>
+            <el-radio-button value="devin">Devin</el-radio-button>
+            <el-radio-button value="nous">Hermes</el-radio-button>
           </el-radio-group>
         </div>
         <div class="issue-row issue-row--top">
@@ -94,7 +96,7 @@
                placeholder「Select」——中文界面里突兀，更要命的是「不选就是菲律宾」
                这个信息在下拉展开前完全看不到，操作者会以为自己还没选地区。 -->
           <el-select v-model="form.payment_country" :persistent="false" size="small" style="width: 180px"
-                     :placeholder="directProduct === 'x' ? '默认(日本)' : directProduct === 'grok' ? '美国(USD 固定价)' : directProduct === 'claude' ? '美国(USD 固定价)' : '默认(菲律宾)'">
+                     :placeholder="regionPlaceholder">
             <el-option v-if="directProduct === 'gpt'" label="默认(菲律宾)" value="" />
             <el-option v-for="r in paymentRegions" :key="r.country"
                        :label="`${regionLabel(r.country)} (${r.currency})`" :value="r.country" />
@@ -558,7 +560,16 @@ const tableMaxHeight = computed(() => Math.max(420, viewportH.value - 150))
 function sortById(a: any, b: any) { return (Number(a.id) || 0) - (Number(b.id) || 0) }
 function sortByFee(a: any, b: any) { return (Number(a.fee_amount_minor) || 0) - (Number(b.fee_amount_minor) || 0) }
 
-const PRODUCT_LABELS: Record<string, string> = { gpt: 'ChatGPT', x: 'X Premium', grok: 'Grok', claude: 'Claude', gemini: 'Gemini' }
+const PRODUCT_LABELS: Record<string, string> = { gpt: 'ChatGPT', x: 'X Premium', grok: 'Grok', claude: 'Claude', gemini: 'Gemini', devin: 'Devin', nous: 'Hermes' }
+// 美元固定价产品：卡台兑换一律按 US/USD 收单，发码固定 US（Nous 卡台下发的是 GPT 地区表，同样钉 US）。
+const US_FIXED_PRODUCTS = ['grok', 'claude', 'nous']
+const regionPlaceholder = computed(() => {
+  const p = directProduct.value
+  if (p === 'x') return '默认(日本)'
+  if (US_FIXED_PRODUCTS.includes(p)) return '美国(USD 固定价)'
+  if (p === 'gemini' || p === 'devin') return '默认(美国)'
+  return '默认(菲律宾)'
+})
 
 // 档位清单、展示顺序、能不能卖，全部由服务端下发的 registry 决定。
 // ★代理侧不再维护任何档位清单，也不再自己判断可见性★
@@ -1356,11 +1367,11 @@ async function loadMeta() {
       // 卡台不再下发某个地区时，把已选中的收回到「默认」——
       // 否则表单会一直带着一个卡台已经不认的国家码，发码时才被拒。
       if (form.payment_country && !paymentRegions.value.some(r => r.country === form.payment_country)) {
-        form.payment_country = directProduct.value === 'x' ? 'JP' : (directProduct.value === 'grok' || directProduct.value === 'claude') ? 'US' : ''
+        form.payment_country = directProduct.value === 'x' ? 'JP' : US_FIXED_PRODUCTS.includes(directProduct.value) ? 'US' : ''
       }
       if (directProduct.value === 'x' && !form.payment_country) form.payment_country = 'JP'
-      // Grok / Claude 是美元固定价，卡台兑换时一律按 US/USD 收单；这里固定为 US，免得码上印着别的地区。
-      if (directProduct.value === 'grok' || directProduct.value === 'claude') form.payment_country = 'US'
+      // Grok / Claude / Hermes 是美元固定价，卡台兑换时一律按 US/USD 收单；这里固定为 US，免得码上印着别的地区。
+      if (US_FIXED_PRODUCTS.includes(directProduct.value)) form.payment_country = 'US'
       pricingVersion.value = d.version ?? null
       priceSource.value = 'live'
     } else {
