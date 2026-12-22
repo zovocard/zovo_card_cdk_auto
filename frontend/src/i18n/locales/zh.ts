@@ -4,6 +4,7 @@ export default {
   claude: {"credential": "Claude 登录态", "hint": "登录 claude.ai 后，在浏览器开发者工具 → Application → Cookies → claude.ai 复制 sessionKey 的值（sk-ant-… 开头）。美元固定价。", "placeholder": "sk-ant-… 或 sessionKey=sk-ant-…", "invalid": "请填写有效的 Claude sessionKey（sk-ant-… 开头）"},
   devin: {"credential": "Devin 登录态", "hint": "二选一：① app.devin.ai 的 auth1_ 访问令牌（可连同整段 Cookie 一起粘贴）；② 账号密码，格式 邮箱----密码。美元固定价。", "placeholder": "auth1_… 或 邮箱----密码", "invalid": "请填写有效的 Devin 登录态：auth1_ 访问令牌，或 邮箱----密码"},
   nous: {"credential": "Hermes 登录态", "hint": "二选一：① portal.nousresearch.com 的 Cookie（需含 nas-session）；② 账号登录，格式 邮箱----接收验证邮件的链接（http/https 开头）。美元固定价，美国结账。", "placeholder": "含 nas-session 的 Cookie，或 邮箱----https://…", "invalid": "请填写有效的 Hermes 登录态：含 nas-session 的 Cookie，或 邮箱----接邮件链接"},
+  opencode: {"credential": "opencode 登录态", "hint": "登录 opencode.ai 后，在浏览器开发者工具 → Application → Cookies → opencode.ai 复制 __Host-console_session 的值（st_ 开头），或整段含 __Host-console_session= 的 Cookie / 导出的 Cookie JSON。不支持账号密码。美元固定价，美国结账。", "placeholder": "__Host-console_session=st_… 或 st_…", "invalid": "请填写有效的 opencode 登录态：含 __Host-console_session=st_… 的 Cookie，或 st_ 令牌"},
   xPremium: {"placeholder": "JSON：auth_token、ct0、billing_email", "product": "产品", "credential": "X 登录凭据", "hint": "粘贴 JSON：auth_token、ct0、billing_email。仅新订阅，按日元实时报价；自动续费请在 X 管理。", "invalid": "请填写包含 auth_token、ct0、billing_email 的有效 X Cookie JSON", "batchHint": "X 卡密请配对 X Cookie JSON（auth_token、ct0、billing_email），不要使用 ChatGPT Session。"},
 
   nativeCaptcha: {"button": "点此完成人机验证", "processing": "验证中…", "prompt": "本次支付需要你在当前浏览器完成一次人机验证 / 3D 验证。点击下方按钮即可安全完成，完成后会自动继续处理。", "countdown": "请在 {s} 秒内完成验证", "timeout": "验证已超时失效", "retry": "本次未通过，还可再试 {n} 次", "exhausted": "两次验证都未通过，本单已失效（未扣款，可重新下单）", "expiredResult": "验证已超时失效（未扣款，可重新下单）", "loadFailed": "无法加载验证参数，请稍后重试。", "mismatch": "验证信息不匹配，请刷新后重试。", "failed": "验证未完成，请重试。"},
@@ -59,10 +60,10 @@ export default {
     billing: '账单查询',
   },
   batch: {
-    credLinesLabel: '凭据列表（Gemini / Claude / Devin / Hermes / Grok）',
+    credLinesLabel: '凭据列表（Gemini / Claude / Devin / Hermes / opencode / Grok）',
     credLinesPlaceholder: '每行一条登录态，第 N 条配第 N 张有效卡密，例如：\nGoogle 邮箱----密码----TOTP密钥\nsk-ant-sid01-…\nauth1_…\n邮箱----https://接邮件链接\nJSON 可跨多行粘贴',
     credLinesHint: '格式：每条凭据单独一行，整行原样作为凭据，行内的 ---- 不会被拆开（Gemini 邮箱----密码----TOTP、Hermes 邮箱----接邮件链接、Devin 邮箱----密码都按整行处理）；cookie JSON 以 左花括号 或 左方括号 开头，可跨多行，括号配平即算一条；空行和 # 开头的行忽略。也可用 Excel：表头写 session 或 凭据，每格一条。',
-    credProductsHint: 'Gemini / Claude / Devin / Hermes 卡密请配对各自登录态（见凭据列表格式说明），系统按卡密的产品自动校验；Gemini / Devin / Hermes 无预检，直接提交兑换。',
+    credProductsHint: 'Gemini / Claude / Devin / Hermes / opencode 卡密请配对各自登录态（见凭据列表格式说明），系统按卡密的产品自动校验；Gemini / Devin / Hermes 无预检，直接提交兑换。',
     title: '批量兑换',
     subtitle: '验证 CDK → Session 或邮箱密码配对 → 按序提交看进度',
     panelTitle: '批量充值',

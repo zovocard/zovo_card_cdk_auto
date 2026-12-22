@@ -1,4 +1,4 @@
-// 凭据式直冲产品（Grok / Gemini / Claude / Devin / Hermes）的公共判据，单笔兑换页与批量兑换页共用。
+// 凭据式直冲产品（Grok / Gemini / Claude / Devin / Hermes / opencode）的公共判据，单笔兑换页与批量兑换页共用。
 //
 // 这些产品卡台都不产预检票：兑换时直接带登录态 credential（mode=session）。差别只在
 //  ① 凭据长什么样（各自 lib/<product>.ts 的 xxxCredential，与卡台 ValidateCredential 同口径）；
@@ -10,11 +10,12 @@ import { geminiCredential, isGeminiPlan } from './gemini'
 import { claudeCredential, isClaudeCredential, isClaudePlan } from './claude'
 import { devinCredential, isDevinPlan } from './devin'
 import { isNousPlan, nousCredential } from './nous'
+import { isOpencodePlan, opencodeCredential } from './opencode'
 
-export type CredProduct = 'grok' | 'gemini' | 'claude' | 'devin' | 'nous'
+export type CredProduct = 'grok' | 'gemini' | 'claude' | 'devin' | 'nous' | 'opencode'
 
 /** 预览带 product 时给裸档位补的前缀（GPT 不补）。 */
-export const PREFIXED_PRODUCTS = ['grok', 'gemini', 'x', 'claude', 'devin', 'nous']
+export const PREFIXED_PRODUCTS = ['grok', 'gemini', 'x', 'claude', 'devin', 'nous', 'opencode']
 
 /**
  * 码的目标档位（带产品前缀）。卡台预览回裸档位 + product；裸键跨产品会撞
@@ -36,6 +37,7 @@ export function credProductForPlan(plan: string): CredProduct | '' {
   if (isClaudePlan(plan)) return 'claude'
   if (isDevinPlan(plan)) return 'devin'
   if (isNousPlan(plan)) return 'nous'
+  if (isOpencodePlan(plan)) return 'opencode'
   return ''
 }
 
@@ -45,11 +47,11 @@ export function credProductForPlan(plan: string): CredProduct | '' {
  * preflightSkippable 当「查不了，照常兑换」，不拦。
  */
 export function credNeedsPreflight(product: string): boolean {
-  return product === 'grok' || product === 'claude' || product === 'gemini' || product === 'devin' || product === 'nous'
+  return product === 'grok' || product === 'claude' || product === 'gemini' || product === 'devin' || product === 'nous' || product === 'opencode'
 }
 
 const NORMALIZERS: Record<CredProduct, (raw: string) => string> = {
-  grok: grokCredential, gemini: geminiCredential, claude: claudeCredential, devin: devinCredential, nous: nousCredential,
+  grok: grokCredential, gemini: geminiCredential, claude: claudeCredential, devin: devinCredential, nous: nousCredential, opencode: opencodeCredential,
 }
 
 /** 按产品规范化用户填的凭据，无效返回 ''。 */
@@ -67,7 +69,7 @@ export function looksLikeDirectCredential(raw: string, allowAccountLogin = false
   const s = String(raw || '').trim()
   if (!s) return false
   if (isGrokCredential(s) || isClaudeCredential(s)) return true
-  if (s.includes('auth1_') || s.includes('nas-session') || s.startsWith('1//')) return true
+  if (s.includes('auth1_') || s.includes('nas-session') || s.includes('__Host-console_session') || s.startsWith('1//')) return true
   if (/(?:^|[;\s"])(?:__Secure-1PSID|SAPISID)["=]/.test(s)) return !!geminiCredential(s)
   if (!allowAccountLogin) return false
   return !!(geminiCredential(s) || devinCredential(s) || nousCredential(s))

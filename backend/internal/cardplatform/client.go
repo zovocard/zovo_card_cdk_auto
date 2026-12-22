@@ -253,7 +253,7 @@ type PaymentRegion struct {
 }
 
 type PlansResponse struct {
-	// Product 本次查询的产品线（gpt/x/grok/claude/gemini/devin/nous），只在本站内部用。
+	// Product 本次查询的产品线（gpt/x/grok/claude/gemini/devin/nous/opencode），只在本站内部用。
 	Product  string              `json:"-"`
 	Version  int64               `json:"version"`
 	Plans    map[string]PlanInfo `json:"plans"`
@@ -383,7 +383,7 @@ func (c *Client) GetPlans(ctx context.Context, products ...string) (*PlansRespon
 			regions = []PaymentRegion{{Country: "JP", Currency: "JPY"}}
 		}
 		out.PaymentRegions = regions
-	case "grok", "claude", "nous":
+	case "grok", "claude", "nous", "opencode":
 		// 美元固定价：卡台兑换时一律按 US/USD 收单（Grok/Claude 卡台强制；Nous 卡台
 		// 下发的是 GPT 地区表，但 Hermes 是恒价 USD、卡台前端也固定 US），别的地区选了也不生效。
 		out.PaymentRegions = []PaymentRegion{{Country: "US", Currency: "USD"}}

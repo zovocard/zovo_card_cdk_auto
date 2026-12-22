@@ -121,6 +121,30 @@ func TestNousCatalogueIsUSOnly(t *testing.T) {
 	}
 }
 
+// opencode：恒价 USD 只收美国单；裸 go 是 GPT Go，按键推断只认 opencode_ 前缀。
+func TestOpencodeCatalogueIsUSOnly(t *testing.T) {
+	plans := plansFixture(t, "opencode", `{"code":0,"data":{"version":1,
+		"payment_regions":[{"country":"PH","currency":"PHP"},{"country":"US","currency":"USD"}],
+		"plans":{"opencode_go":{"enabled":true,"currency":"USD"},
+			"opencode_go_plus":{"enabled":true,"currency":"USD"},
+			"opencode_go_teams":{"enabled":true,"currency":"USD"}},
+		"registry":[{"key":"go","sort_order":1},{"key":"go_plus","sort_order":2,"purchasable":false},
+			{"key":"go_teams","sort_order":3}]}}`)
+	got := sellableKeys(plans.SellablePlans())
+	if len(got) != 2 || got[0] != "go" || got[1] != "go_teams" {
+		t.Fatalf("opencode sellable %v", got)
+	}
+	if len(plans.PaymentRegions) != 1 || plans.PaymentRegions[0].Country != "US" {
+		t.Fatalf("opencode must be US/USD only, got %+v", plans.PaymentRegions)
+	}
+	if !IsOpencodePlan("opencode_go") || !IsOpencodePlan("opencode_go_plus_yr") || IsOpencodePlan("go") || IsOpencodePlan("opencode_plus") {
+		t.Fatal("IsOpencodePlan")
+	}
+	if OpencodeIssuePlan("go_teams") != "opencode_go_teams" || OpencodeIssuePlan("opencode_go") != "opencode_go" {
+		t.Fatal("opencode issue prefix")
+	}
+}
+
 // 卡台 GPT 码购买历来不判灰置，所以 GPT 不按 purchasable 藏档；非 GPT 产品灰置档必须藏。
 func TestSellablePlansPurchasableGate(t *testing.T) {
 	f, tr := false, true

@@ -1506,7 +1506,7 @@ function resetAll() {
 const presentationCopy = computed(() => publicContent.value!.copy)
 const CRED_PAGES: Record<string, string> = {
   grok: 'https://grok.com/', gemini: 'https://one.google.com/', claude: 'https://claude.ai/',
-  devin: 'https://app.devin.ai/', nous: 'https://portal.nousresearch.com/',
+  devin: 'https://app.devin.ai/', nous: 'https://portal.nousresearch.com/', opencode: 'https://opencode.ai/',
 }
 const credentialPage = computed(() => credProduct.value
   ? { url: CRED_PAGES[credProduct.value], label: t('rp.open' + credProduct.value.charAt(0).toUpperCase() + credProduct.value.slice(1)) }

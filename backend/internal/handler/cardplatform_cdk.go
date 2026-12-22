@@ -95,7 +95,7 @@ func CardPlatformBalance(c *gin.Context) {
 	c.JSON(http.StatusOK, bal)
 }
 
-// issueProduct 发码产品线：显式传入优先（gpt / x / grok / claude / gemini / devin / nous），否则按档位键推断。
+// issueProduct 发码产品线：显式传入优先（gpt / x / grok / claude / gemini / devin / nous / opencode），否则按档位键推断。
 func issueProduct(explicit, plan string) string {
 	if p := strings.ToLower(strings.TrimSpace(explicit)); cardplatform.IsDirectProduct(p) {
 		return p
@@ -118,6 +118,10 @@ func issueProduct(explicit, plan string) string {
 	if cardplatform.IsNousPlan(plan) {
 		return "nous"
 	}
+	// 只认 opencode_ 前缀：裸 go 留给 GPT。
+	if cardplatform.IsOpencodePlan(plan) {
+		return "opencode"
+	}
 	return "gpt"
 }
 
@@ -126,7 +130,7 @@ func issueProduct(explicit, plan string) string {
 func CardPlatformIssueCDKs(c *gin.Context) {
 	var req struct {
 		Plan string `json:"plan"`
-		// Product gpt / x / grok / claude / gemini / devin / nous。不传按档位键推断（老前端只传 plan）。
+		// Product gpt / x / grok / claude / gemini / devin / nous / opencode。不传按档位键推断（老前端只传 plan）。
 		Product          string `json:"product"`
 		Count            int    `json:"count"`
 		FundingConfirmed bool   `json:"funding_confirmed"`
@@ -168,6 +172,9 @@ func CardPlatformIssueCDKs(c *gin.Context) {
 	}
 	if product == "nous" {
 		plan = cardplatform.NousBarePlan(plan)
+	}
+	if product == "opencode" {
+		plan = cardplatform.OpencodeBarePlan(plan)
 	}
 	if cli := cardplatform.NewFromSettings(); cli != nil {
 		if plans, err := cli.GetPlans(c.Request.Context(), product); err == nil && plans != nil && len(plans.Plans) > 0 {
@@ -225,6 +232,10 @@ func CardPlatformIssueCDKs(c *gin.Context) {
 	if product == "nous" {
 		payCountry = "US"
 	}
+	// opencode 同为恒价 USD、固定美国结账。
+	if product == "opencode" {
+		payCountry = "US"
+	}
 	if product == "x" {
 		var regionErr error
 		payCountry, regionErr = cardplatform.XPaymentCountry(payCountry)
@@ -258,6 +269,9 @@ func CardPlatformIssueCDKs(c *gin.Context) {
 	}
 	if product == "nous" {
 		wirePlan = cardplatform.NousIssuePlan(plan)
+	}
+	if product == "opencode" {
+		wirePlan = cardplatform.OpencodeIssuePlan(plan)
 	}
 	if len(issuePrefs) > 0 {
 		res, err = cli.IssueCDKs(c.Request.Context(), wirePlan, req.Count, idem, issuePrefs[0])

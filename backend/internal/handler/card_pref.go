@@ -166,7 +166,7 @@ func SyncOwnerDirectCardRules(ctx context.Context) error {
 	for _, r := range existing {
 		byProd[strings.ToLower(strings.TrimSpace(r.Product))] = r
 	}
-	for _, prod := range []string{"gpt", "claude", "grok", "gemini", "devin", "nous"} {
+	for _, prod := range []string{"gpt", "claude", "grok", "gemini", "devin", "nous", "opencode"} {
 		cur, ok := byProd[prod]
 		if !ok {
 			cur = cardplatform.DirectCardRule{
@@ -186,6 +186,11 @@ func SyncOwnerDirectCardRules(ctx context.Context) error {
 			cur.AutoSwitchOnFail = !policy.NoAutoCardSwitch
 		}
 		if _, err := cli.PutCardRule(ctx, cur); err != nil {
+			// 新产品线（opencode）在卡台未发版前会回「未知直冲产品」：只记日志跳过，别让整次同步算失败。
+			if prod == "opencode" {
+				log.Printf("[card-rules-sync] product=%s skipped: %v", prod, err)
+				continue
+			}
 			return err
 		}
 		log.Printf("[card-rules-sync] product=%s priority=%d strict=%v", prod, len(prefs), cur.StrictSelect)

@@ -119,6 +119,8 @@ func TestDevinNousIssuePrefixesAndRegions(t *testing.T) {
 				w.Write([]byte(`{"code":0,"data":{"version":1,"plans":{"devin_pro_monthly":{"enabled":true,"currency":"USD"}},"registry":[{"key":"pro_monthly"}]}}`))
 			case "nous":
 				w.Write([]byte(`{"code":0,"data":{"version":1,"plans":{"nous_hermes_ultra":{"enabled":true,"currency":"USD"}},"registry":[{"key":"hermes_ultra"}]}}`))
+			case "opencode":
+				w.Write([]byte(`{"code":0,"data":{"version":1,"plans":{"opencode_go":{"enabled":true,"currency":"USD"},"opencode_go_plus_yr":{"enabled":true,"currency":"USD"}},"registry":[{"key":"go"},{"key":"go_plus_yr"}]}}`))
 			default:
 				t.Errorf("unexpected catalogue %s", r.URL.RawQuery)
 			}
@@ -149,6 +151,8 @@ func TestDevinNousIssuePrefixesAndRegions(t *testing.T) {
 		`{"plan":"pro_monthly","product":"devin","count":1,"funding_confirmed":true,"payment_country":"JP"}`,
 		`{"plan":"hermes_ultra","product":"nous","count":1,"funding_confirmed":true,"payment_country":"PH"}`,
 		`{"plan":"nous_hermes_ultra","count":1,"funding_confirmed":true}`, // 不传 product：按前缀推断
+		`{"plan":"go","product":"opencode","count":1,"funding_confirmed":true,"payment_country":"PH"}`,
+		`{"plan":"opencode_go_plus_yr","count":1,"funding_confirmed":true}`, // 不传 product：按 opencode_ 前缀推断
 	} {
 		req := httptest.NewRequest("POST", "/issue", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
@@ -158,7 +162,8 @@ func TestDevinNousIssuePrefixesAndRegions(t *testing.T) {
 			t.Fatalf("issue failed %d %s", w.Code, w.Body.String())
 		}
 	}
-	want := [][2]string{{"devin_pro_monthly", "JP"}, {"nous_hermes_ultra", "US"}, {"nous_hermes_ultra", "US"}}
+	want := [][2]string{{"devin_pro_monthly", "JP"}, {"nous_hermes_ultra", "US"}, {"nous_hermes_ultra", "US"},
+		{"opencode_go", "US"}, {"opencode_go_plus_yr", "US"}}
 	if len(gotIssue) != len(want) {
 		t.Fatalf("issued %d", len(gotIssue))
 	}
@@ -168,7 +173,8 @@ func TestDevinNousIssuePrefixesAndRegions(t *testing.T) {
 		}
 	}
 	for in, want := range map[[2]string]string{{"devin", "pro_monthly"}: "devin", {"", "devin_max_monthly"}: "devin",
-		{"nous", "hermes_plus"}: "nous", {"", "hermes_super"}: "nous", {"", "ai_pro_yearly"}: "gemini"} {
+		{"nous", "hermes_plus"}: "nous", {"", "hermes_super"}: "nous", {"", "ai_pro_yearly"}: "gemini",
+		{"opencode", "go"}: "opencode", {"", "opencode_go_teams"}: "opencode", {"", "go"}: "gpt", {"", "go_plus"}: "gpt"} {
 		if got := issueProduct(in[0], in[1]); got != want {
 			t.Fatalf("issueProduct(%q,%q)=%s want %s", in[0], in[1], got, want)
 		}

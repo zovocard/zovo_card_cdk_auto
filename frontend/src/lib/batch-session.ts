@@ -473,7 +473,7 @@ export function parseSessionsFromSheet(rows: unknown[][]): {
       for (let c = 0; c < colCount; c++) {
         const v = normalizeSessionCell(String(row[c] ?? ''))
         if (looksLikeSessionJson(v)) scores[c] += 5
-        // Gemini cookie / Claude sk / Devin auth1_ / Hermes nas-session（只认强特征，不认 邮箱----密码）
+        // Gemini cookie / Claude sk / Devin auth1_ / Hermes nas-session / opencode __Host-console_session（只认强特征，不认 邮箱----密码）
         else if (looksLikeDirectCredential(v)) scores[c] += 5
         else if (looksLikeSessionCredential(v)) scores[c] += 1
       }

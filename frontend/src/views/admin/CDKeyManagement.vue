@@ -56,6 +56,7 @@
             <el-radio-button value="gemini">Gemini</el-radio-button>
             <el-radio-button value="devin">Devin</el-radio-button>
             <el-radio-button value="nous">Hermes</el-radio-button>
+            <el-radio-button value="opencode">opencode</el-radio-button>
           </el-radio-group>
         </div>
         <div class="issue-row issue-row--top">
@@ -562,10 +563,10 @@ const tableMaxHeight = computed(() => Math.max(420, viewportH.value - 150))
 function sortById(a: any, b: any) { return (Number(a.id) || 0) - (Number(b.id) || 0) }
 function sortByFee(a: any, b: any) { return (Number(a.fee_amount_minor) || 0) - (Number(b.fee_amount_minor) || 0) }
 
-const PRODUCT_LABELS: Record<string, string> = { gpt: 'ChatGPT', x: 'X Premium', grok: 'Grok', claude: 'Claude', gemini: 'Gemini', devin: 'Devin', nous: 'Hermes' }
-// 美元固定价且只收美国单的产品：发码固定 US（Claude/Nous 卡台下发的是 GPT 地区表，同样钉 US）。
+const PRODUCT_LABELS: Record<string, string> = { gpt: 'ChatGPT', x: 'X Premium', grok: 'Grok', claude: 'Claude', gemini: 'Gemini', devin: 'Devin', nous: 'Hermes', opencode: 'opencode' }
+// 美元固定价且只收美国单的产品：发码固定 US（Claude/Nous/opencode 卡台下发的是 GPT 地区表，同样钉 US）。
 // Grok 不在此列：卡台开放 US/HK/NG/MX/BR/IL 多区（币种恒 USD），地区从卡台下发的 payment_regions 选。
-const US_FIXED_PRODUCTS = ['claude', 'nous']
+const US_FIXED_PRODUCTS = ['claude', 'nous', 'opencode']
 const regionPlaceholder = computed(() => {
   const p = directProduct.value
   if (US_FIXED_PRODUCTS.includes(p)) return '美国(USD 固定价)'
