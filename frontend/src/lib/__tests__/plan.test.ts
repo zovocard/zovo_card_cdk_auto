@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isCardAttachPlan, planLabel, planSatisfied } from '../plan'
+import { isCardAttachPlan, planLabel, planSatisfied, productDisplayName } from '../plan'
 
 // Pro 20x 续费档（flow=card_attach）在兑换前的判定。
 //
@@ -58,5 +58,27 @@ describe('planLabel', () => {
     expect(planLabel('chatgptprolite')).toBe('Pro 5x')
     expect(planLabel('plus')).toBe('Plus')
     expect(planLabel('free')).toBe('免费版')
+  })
+})
+
+describe('productDisplayName', () => {
+  it('按产品线返回对应账号名，Grok / Gemini 等绝不回落为 ChatGPT', () => {
+    expect(productDisplayName('grok_plus_monthly')).toBe('Grok')
+    expect(productDisplayName('grok_super_monthly_half')).toBe('Grok')
+    expect(productDisplayName('grok_lite_monthly')).toBe('Grok')
+    expect(productDisplayName('gemini_ai_plus_monthly')).toBe('Gemini')
+    expect(productDisplayName('gemini_ai_pro_monthly')).toBe('Gemini')
+    expect(productDisplayName('ai_pro_monthly')).toBe('Gemini')
+    expect(productDisplayName('claude_pro')).toBe('Claude')
+    expect(productDisplayName('claude_max_20x')).toBe('Claude')
+    expect(productDisplayName('x_premium_monthly')).toBe('X')
+    expect(productDisplayName('devin_core')).toBe('Devin')
+    expect(productDisplayName('nous_hermes_pro')).toBe('Hermes')
+    expect(productDisplayName('opencode_go_plus')).toBe('opencode')
+    expect(productDisplayName('plus')).toBe('ChatGPT')
+    expect(productDisplayName('pro_20x')).toBe('ChatGPT')
+    expect(productDisplayName('go')).toBe('ChatGPT')
+    expect(productDisplayName('')).toBe('')
+    expect(productDisplayName('unknown_plan')).toBe('')
   })
 })

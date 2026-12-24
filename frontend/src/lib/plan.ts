@@ -57,6 +57,30 @@ export function planLabel(value: string): string {
   return value
 }
 
+/** 套餐所属产品的展示名（用于兑换成功提示等）；无法识别或空串返回 ''，前端回落中性提示，不误报 ChatGPT。 */
+export function productDisplayName(plan: string): string {
+  const n = String(plan || '').trim().toLowerCase()
+  if (!n) return ''
+  if (isXPremiumPlan(n) || n.startsWith('x_')) return 'X'
+  if (isGrokPlan(n) || n.startsWith('grok_')) return 'Grok'
+  if (isGeminiPlan(n) || n.startsWith('gemini_')) return 'Gemini'
+  if (isClaudePlan(n) || n.startsWith('claude_')) return 'Claude'
+  if (isDevinPlan(n) || n.startsWith('devin_')) return 'Devin'
+  if (isNousPlan(n) || n.startsWith('nous_')) return 'Hermes'
+  if (isOpencodePlan(n) || n.startsWith('opencode_')) return 'opencode'
+  if (
+    n === 'go' || n.includes('chatgpt') || n.startsWith('codex_') ||
+    n === 'plus' || n === 'plus_half' || n.includes('plus_half') || n.includes('plus') ||
+    n === 'pro' || n === 'pro_5x' || n === 'pro_20x' || n === 'pro_50x' ||
+    n === 'pro_5x_renew' || n === 'pro_20x_renew' ||
+    n.includes('prolite') || n.includes('promax') || n.includes('5x') || n.includes('20x') || n.includes('50x') ||
+    n.includes('team')
+  ) {
+    return 'ChatGPT'
+  }
+  return ''
+}
+
 /**
  * 账号当前套餐是否已满足所购档（已满足 → 不必再买，兑换前拦下）。
  *

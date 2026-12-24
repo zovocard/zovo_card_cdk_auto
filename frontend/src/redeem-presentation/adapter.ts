@@ -2,7 +2,12 @@
 import { computed } from 'vue'
 import { currentSkinMeta } from '../theme'
 import { isXPremiumPlan } from '../lib/x-premium'
-import { isGrokPlan } from '../lib/grok'
+import { grokBarePlan, isGrokPlan } from '../lib/grok'
+import { isGeminiPlan } from '../lib/gemini'
+import { claudeBarePlan, isClaudePlan } from '../lib/claude'
+import { isDevinPlan } from '../lib/devin'
+import { isNousPlan } from '../lib/nous'
+import { isOpencodePlan } from '../lib/opencode'
 import { planLabel } from '../lib/plan'
 import { cardForTask, maskRedeemCode, productForPlan } from './utils/redeemCard'
 import type { RedeemPhase } from './utils/redeemPresentation'
@@ -15,7 +20,7 @@ export { presentationShells } from './shell-state'
 
 /**
  * 本站套餐键 → 原项目卡面套餐键。认不出的返回 ''（卡面用中性「等待套餐确认」，标签另行覆盖）。
- * 原项目键：go / plus / plus_half / pro5x / pro20x / pro50x / grok_xai_<tier> / x_<basic|premium|premium_plus>_<interval>。
+ * 原项目键：go / plus / plus_half / pro5x / pro20x / pro50x / claude_pro / claude_max5x / claude_max20x / grok_xai_<tier> / x_<basic|premium|premium_plus>_<interval>。
  */
 export function presentationPlan(plan: string): string {
   const n = String(plan || '').trim().toLowerCase()
@@ -29,8 +34,23 @@ export function presentationPlan(plan: string): string {
     return ''
   }
   if (isGrokPlan(n)) {
-    const tier = /^(?:grok_)?(plus|premium|super|ultra)_/.exec(n)?.[1]
+    const tier = /^(plus|premium|super|ultra)_/.exec(grokBarePlan(n))?.[1]
     return tier ? `grok_xai_${tier}` : ''
+  }
+  if (isClaudePlan(n)) {
+    const bare = claudeBarePlan(n)
+    if (bare === 'pro') return 'claude_pro'
+    if (bare === 'max_5x') return 'claude_max5x'
+    if (bare === 'max_20x') return 'claude_max20x'
+    return ''
+  }
+  // Gemini / Devin / Hermes / opencode 没有独立卡面时返回 ''（交给调用方用 planLabel 覆盖中性卡），
+  // 绝不能落进下面 GPT 的 includes('pro') / includes('plus') 兜底而被误渲染成 ChatGPT Plus/Pro。
+  if (
+    isGeminiPlan(n) || isDevinPlan(n) || isNousPlan(n) || isOpencodePlan(n) ||
+    /^(?:gemini|devin|nous|opencode|claude|grok|x)_/.test(n)
+  ) {
+    return ''
   }
   if (n === 'go' || n.includes('chatgptgo')) return 'go'
   if (n === 'plus_half' || n.includes('plus_half')) return 'plus_half'

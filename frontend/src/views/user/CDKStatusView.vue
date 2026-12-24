@@ -278,7 +278,7 @@
           </div>
           <div v-if="result.plan" class="flex justify-between items-center">
             <span class="text-muted">{{ t('cdkLookup.plan') }}</span>
-            <span class="text-ink">{{ result.plan }}</span>
+            <span class="text-ink">{{ planLabel(result.plan) }}</span>
           </div>
           <div v-if="result.used_at" class="flex justify-between items-center text-sm">
             <span class="text-muted">{{ t('cdkLookup.usedAt') }}</span>
@@ -373,7 +373,7 @@
                   {{ statusText(row.status) }}
                 </td>
                 <td class="px-3 py-2 font-mono break-all">{{ row.account_email || t('cdkLookup.emailEmpty') }}</td>
-                <td class="px-3 py-2">{{ row.plan || t('cdkLookup.emailEmpty') }}</td>
+                <td class="px-3 py-2">{{ row.plan ? planLabel(row.plan) : t('cdkLookup.emailEmpty') }}</td>
                 <td class="px-3 py-2 text-muted whitespace-nowrap">{{ row.used_at || t('cdkLookup.emailEmpty') }}</td>
                 <td class="px-3 py-2 text-right whitespace-nowrap">
                   <button

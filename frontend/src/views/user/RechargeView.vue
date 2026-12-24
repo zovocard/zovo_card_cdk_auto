@@ -188,7 +188,7 @@
 
       <div v-if="error" class="alert alert-error">{{ error }}</div>
       <div v-if="isTerminal(resultStatus) && resultStatus !== 'completed'" class="alert alert-error">{{ t('rp.failedNote') }}</div>
-      <div v-if="resultStatus === 'completed'" class="alert alert-success">{{ t('rp.successNote') }}</div>
+      <div v-if="resultStatus === 'completed'" class="alert alert-success">{{ successNoteText }}</div>
 
       <details class="rp-debug">
         <summary>{{ t('rp.debug') }}</summary>
@@ -434,10 +434,8 @@
         </details>
 
         <div v-if="error" class="alert alert-error">{{ error }}</div>
-        <div v-if="isTerminal(resultStatus) && resultStatus !== 'completed'" class="alert alert-error">
-          兑换未成功。若状态为 review/pending 请勿重复提交；可联系发码方或稍后用同一设备再查结果。
-        </div>
-        <div v-if="resultStatus === 'completed'" class="alert alert-success">开通完成，请到 ChatGPT 账号确认套餐。</div>
+        <div v-if="isTerminal(resultStatus) && resultStatus !== 'completed'" class="alert alert-error">{{ t('rp.failedNote') }}</div>
+        <div v-if="resultStatus === 'completed'" class="alert alert-success">{{ successNoteText }}</div>
         <button class="btn-secondary" @click="resetAll">再兑一张</button>
       </div>
     </div>
@@ -459,7 +457,7 @@ import { useRoute, useRouter } from 'vue-router'
 import UserPageHeader from '../../components/UserPageHeader.vue'
 import RedeemModeTabs from '../../components/RedeemModeTabs.vue'
 import { dialog } from '../../lib/dialog'
-import { planLabel, planSatisfied as isSatisfied } from '../../lib/plan'
+import { planLabel, planSatisfied as isSatisfied, productDisplayName } from '../../lib/plan'
 // 东方意象七主题的展示外壳（移植自 autocard，原作者授权开源使用，2026-11-17）
 import RedeemPresentation from '../../redeem-presentation/components/RedeemPresentation.vue'
 import { mythicPresentation, rechargeCard, rechargePhase, type RechargeAppearanceInput } from '../../redeem-presentation/adapter'
@@ -888,9 +886,19 @@ watch(
 
 const resultPretty = computed(() => JSON.stringify(resultBody.value, null, 2))
 
-const targetPlan = computed(() =>
+const targetPlan = computed(() => {
   // 新版卡台预览带 product：补上产品前缀再判（裸 premium_monthly 两家都有；Claude/Devin/Hermes 裸键会被 GPT 判据误认）。
-  cdkTargetPlan(previewInfo.value?.plan || previewInfo.value?.plan_type, previewInfo.value?.product))
+  // 已兑换恢复进度（tryResumeByCode）跳过了 previewInfo，此时从 resultBody.order 兜底读 plan/product，避免卡面与完成提示误落回 ChatGPT。
+  const order = resultBody.value?.order || resultBody.value?.data?.order || resultBody.value?.data || resultBody.value || {}
+  return cdkTargetPlan(
+    previewInfo.value?.plan || previewInfo.value?.plan_type || order.plan || order.plan_type,
+    previewInfo.value?.product || order.product,
+  )
+})
+const successNoteText = computed(() => {
+  const product = productDisplayName(targetPlan.value)
+  return product ? t('rp.successNote', { product }) : t('rp.successNoteGeneric')
+})
 const isGrok = computed(() => isGrokPlan(targetPlan.value) && !isXPremiumPlan(targetPlan.value))
 // 凭据式产品：卡台不产预检票，兑换时直接带登录态 credential（复用 grokSession/grokBlockingReason 做凭据 holder）。
 // 值同时是 i18n 命名空间（<key>.credential/hint/placeholder/invalid、rp.<key>Label）。
@@ -1526,7 +1534,7 @@ const appearanceInput = computed<RechargeAppearanceInput>(() => {
     busy: busy.value,
     code: code.value,
     plan: targetPlan.value,
-    identified: !!previewInfo.value,
+    identified: !!previewInfo.value || !!targetPlan.value,
     resultStatus: resultStatus.value,
     terminal: isTerminal(resultStatus.value),
     needsAction: isNativeCaptcha.value && !captchaTerminal.value && !captchaTimedOut.value,
